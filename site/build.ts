@@ -18,9 +18,9 @@ const OG_IMAGE_ALT = "Two ivory semicircles, slightly displaced against a dark b
 
 const FAVICON_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
-  '<rect width="32" height="32" fill="#121310"/>' +
-  '<path fill="#f3efe5" d="M15 2a12 12 0 0 0 0 24Z"/>' +
-  '<path fill="#f3efe5" d="M17 6a12 12 0 0 1 0 24Z"/>' +
+  '<rect width="32" height="32" rx="7" fill="#121310"/>' +
+  '<path fill="#f3efe5" d="M15 3a11 11 0 0 0 0 22Z"/>' +
+  '<path fill="#f3efe5" d="M17 7a11 11 0 0 1 0 22Z"/>' +
   "</svg>";
 
 const AXIOMS: readonly string[] = [
@@ -58,6 +58,112 @@ function pngChunk(type: string, data: Uint8Array): Uint8Array {
   return out;
 }
 
+function encodePng(w: number, h: number, raw: Uint8Array): Uint8Array {
+  const ihdr = new Uint8Array(13);
+  const v = new DataView(ihdr.buffer);
+  v.setUint32(0, w, false);
+  v.setUint32(4, h, false);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+
+  const sig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const parts = [
+    sig,
+    pngChunk("IHDR", ihdr),
+    pngChunk("IDAT", deflateSync(raw, { level: 9 })),
+    pngChunk("IEND", new Uint8Array(0)),
+  ];
+  const out = new Uint8Array(parts.reduce((acc, p) => acc + p.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
+function insideRoundedTile(u: number, v: number, radius: number): boolean {
+  const cx = Math.min(Math.max(u, radius), 32 - radius);
+  const cy = Math.min(Math.max(v, radius), 32 - radius);
+  return (u - cx) ** 2 + (v - cy) ** 2 <= radius ** 2;
+}
+
+function buildIconPng(size: number, rounded: boolean): Uint8Array {
+  const stride = 1 + size * 4;
+  const raw = new Uint8Array(size * stride);
+  const r = rounded ? 11 : 9.6;
+  const xLeft = rounded ? 15 : 15.64;
+  const xRight = rounded ? 17 : 16.36;
+  const yLeft = rounded ? 14 : 14.8;
+  const yRight = rounded ? 18 : 17.2;
+  const rSq = r * r;
+
+  for (let y = 0; y < size; y++) {
+    const row = y * stride;
+    raw[row] = 0;
+    for (let x = 0; x < size; x++) {
+      let tileHits = 0;
+      let markHits = 0;
+      for (let sy = 0; sy < 4; sy++) {
+        for (let sx = 0; sx < 4; sx++) {
+          const u = ((x + (sx + 0.5) / 4) / size) * 32;
+          const v = ((y + (sy + 0.5) / 4) / size) * 32;
+          if (!rounded || insideRoundedTile(u, v, 7)) {
+            tileHits++;
+            const left = u <= xLeft && (u - xLeft) ** 2 + (v - yLeft) ** 2 <= rSq;
+            const right = u >= xRight && (u - xRight) ** 2 + (v - yRight) ** 2 <= rSq;
+            if (left || right) markHits++;
+          }
+        }
+      }
+
+      const off = row + 1 + x * 4;
+      if (tileHits === 0) {
+        raw[off] = 0;
+        raw[off + 1] = 0;
+        raw[off + 2] = 0;
+        raw[off + 3] = 0;
+      } else {
+        const f = markHits / tileHits;
+        raw[off] = Math.round(18 + (243 - 18) * f);
+        raw[off + 1] = Math.round(19 + (239 - 19) * f);
+        raw[off + 2] = Math.round(16 + (229 - 16) * f);
+        raw[off + 3] = Math.round((tileHits / 16) * 255);
+      }
+    }
+  }
+
+  return encodePng(size, size, raw);
+}
+
+function buildFaviconIco(frames: readonly { size: number; png: Uint8Array }[]): Uint8Array {
+  const headerSize = 6 + frames.length * 16;
+  const totalSize = headerSize + frames.reduce((acc, f) => acc + f.png.byteLength, 0);
+  const out = new Uint8Array(totalSize);
+  const view = new DataView(out.buffer);
+  view.setUint16(0, 0, true);
+  view.setUint16(2, 1, true);
+  view.setUint16(4, frames.length, true);
+
+  let dataOffset = headerSize;
+  for (let i = 0; i < frames.length; i++) {
+    const frame = frames[i];
+    const dir = 6 + i * 16;
+    out[dir] = frame.size >= 256 ? 0 : frame.size;
+    out[dir + 1] = frame.size >= 256 ? 0 : frame.size;
+    out[dir + 2] = 0;
+    out[dir + 3] = 0;
+    view.setUint16(dir + 4, 1, true);
+    view.setUint16(dir + 6, 32, true);
+    view.setUint32(dir + 8, frame.png.byteLength, true);
+    view.setUint32(dir + 12, dataOffset, true);
+    out.set(frame.png, dataOffset);
+    dataOffset += frame.png.byteLength;
+  }
+
+  return out;
+}
+
 function insideMark(x: number, y: number): boolean {
   const left = x <= 595.5 && (x - 595.5) ** 2 + (y - 297) ** 2 <= 144 ** 2;
   const right = x >= 604.5 && (x - 604.5) ** 2 + (y - 333) ** 2 <= 144 ** 2;
@@ -92,30 +198,15 @@ function buildOgPng(): Uint8Array {
     }
   }
 
-  const ihdr = new Uint8Array(13);
-  const v = new DataView(ihdr.buffer);
-  v.setUint32(0, w, false);
-  v.setUint32(4, h, false);
-  ihdr[8] = 8;
-  ihdr[9] = 6;
-
-  const sig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  const parts = [
-    sig,
-    pngChunk("IHDR", ihdr),
-    pngChunk("IDAT", deflateSync(raw, { level: 9 })),
-    pngChunk("IEND", new Uint8Array(0)),
-  ];
-  const out = new Uint8Array(parts.reduce((acc, p) => acc + p.length, 0));
-  let offset = 0;
-  for (const part of parts) {
-    out.set(part, offset);
-    offset += part.length;
-  }
-  return out;
+  return encodePng(w, h, raw);
 }
 
-function buildHomeHtml(minifiedCss: string, iconHref: string, transferGzipLabel: string): string {
+function buildHomeHtml(
+  minifiedCss: string,
+  iconPngHref: string,
+  iconSvgHref: string,
+  transferGzipLabel: string,
+): string {
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -150,7 +241,8 @@ function buildHomeHtml(minifiedCss: string, iconHref: string, transferGzipLabel:
   <meta name="theme-color" content="#121310">
   <link rel="canonical" href="${SITE_ORIGIN}/">
   <link rel="alternate" type="text/markdown" href="/index.md">
-  <link rel="icon" type="image/svg+xml" href="${iconHref}">
+  <link rel="icon" type="image/png" sizes="32x32" href="${iconPngHref}">
+  <link rel="icon" type="image/svg+xml" href="${iconSvgHref}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nulla">
   <meta property="og:title" content="${TITLE}">
@@ -215,7 +307,7 @@ function buildHomeHtml(minifiedCss: string, iconHref: string, transferGzipLabel:
 `;
 }
 
-function build404Html(minifiedCss: string, iconHref: string): string {
+function build404Html(minifiedCss: string, iconPngHref: string, iconSvgHref: string): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -224,7 +316,8 @@ function build404Html(minifiedCss: string, iconHref: string): string {
   <title>404 — Nulla</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#121310">
-  <link rel="icon" type="image/svg+xml" href="${iconHref}">
+  <link rel="icon" type="image/png" sizes="32x32" href="${iconPngHref}">
+  <link rel="icon" type="image/svg+xml" href="${iconSvgHref}">
   <style>${minifiedCss}</style>
 </head>
 <body>
@@ -259,14 +352,18 @@ async function main() {
   if (!cssBuild.success) throw new Error("CSS minification failed");
   const minifiedCss = (await cssBuild.outputs[0].text()).trim();
 
-  const iconHref = `data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}`;
+  const icon16Png = buildIconPng(16, true);
+  const icon32Png = buildIconPng(32, true);
+  const appleTouchPng = buildIconPng(180, false);
+  const iconPngHref = `data:image/png;base64,${Buffer.from(icon32Png).toString("base64")}`;
+  const iconSvgHref = `data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}`;
 
   let transferGzipLabel = "0.0 KB";
   let finalHtml = "";
   let stabilized = false;
 
   for (let i = 0; i < 5; i++) {
-    finalHtml = buildHomeHtml(minifiedCss, iconHref, transferGzipLabel);
+    finalHtml = buildHomeHtml(minifiedCss, iconPngHref, iconSvgHref, transferGzipLabel);
     const nextLabel = `${(gzipSync(finalHtml).byteLength / 1000).toFixed(1)} KB`;
     if (nextLabel === transferGzipLabel) {
       stabilized = true;
@@ -283,7 +380,7 @@ async function main() {
   const finalGzipBytes = gzipSync(finalHtml).byteLength;
 
   writeOut("index.html", finalHtml);
-  writeOut("404.html", build404Html(minifiedCss, iconHref));
+  writeOut("404.html", build404Html(minifiedCss, iconPngHref, iconSvgHref));
 
   const readmeMd = readFileSync(resolve(SITE_DIR, "..", "README.md"), "utf8");
   writeOut("index.md", readmeMd);
@@ -294,6 +391,15 @@ async function main() {
   );
 
   writeOut("favicon.svg", `${FAVICON_SVG}\n`);
+  writeOut(
+    "favicon.ico",
+    buildFaviconIco([
+      { size: 16, png: icon16Png },
+      { size: 32, png: icon32Png },
+    ]),
+  );
+  writeOut("favicon-32x32.png", icon32Png);
+  writeOut("apple-touch-icon.png", appleTouchPng);
   writeOut("og.png", buildOgPng());
   writeOut(
     "manifest.webmanifest",
@@ -306,7 +412,10 @@ async function main() {
         display: "standalone",
         background_color: "#121310",
         theme_color: "#121310",
-        icons: [{ src: "/favicon.svg", sizes: "any", type: "image/svg+xml" }],
+        icons: [
+          { src: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
+          { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+        ],
       },
       null,
       2,

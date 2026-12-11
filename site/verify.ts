@@ -27,8 +27,12 @@ assert(
   "index.html must not preload, prefetch, or preconnect external resources",
 );
 assert(
+  /<link\b[^>]*rel="icon"[^>]*href="data:image\/png;base64,/i.test(html),
+  "index.html PNG favicon fallback must be an inline data:image/png;base64 URI",
+);
+assert(
   /<link\b[^>]*rel="icon"[^>]*href="data:image\/svg\+xml,/i.test(html),
-  "index.html favicon must be an inline data:image/svg+xml URI",
+  "index.html SVG favicon must be an inline data:image/svg+xml URI",
 );
 assert(gzipBytes <= 8192, `index.html gzip (${gzipBytes} B) exceeds 8,192 B ceiling`);
 assert(html.includes('rel="canonical"'), "index.html missing canonical URL");
@@ -71,14 +75,18 @@ assert(
   "404.html must not preload, prefetch, or preconnect external resources",
 );
 assert(
+  /<link\b[^>]*rel="icon"[^>]*href="data:image\/png;base64,/i.test(notFound),
+  "404.html PNG favicon fallback must be an inline data:image/png;base64 URI",
+);
+assert(
   /<link\b[^>]*rel="icon"[^>]*href="data:image\/svg\+xml,/i.test(notFound),
-  "404.html favicon must be an inline data:image/svg+xml URI",
+  "404.html SVG favicon must be an inline data:image/svg+xml URI",
 );
 assert(notFound.includes('content="noindex, nofollow"'), "404.html missing noindex, nofollow");
 assert(!notFound.includes('rel="canonical"'), "404.html must not declare a canonical URL");
 assert(!/property="og:|name="twitter:/i.test(notFound), "404.html must omit homepage social metadata");
 
-// 4. Discovery files & OG PNG geometry
+// 4. Discovery files & icon/OG binary geometry
 for (const file of [
   "index.md",
   "llms.txt",
@@ -86,6 +94,9 @@ for (const file of [
   "robots.txt",
   "sitemap.xml",
   "favicon.svg",
+  "favicon.ico",
+  "favicon-32x32.png",
+  "apple-touch-icon.png",
   "og.png",
   "manifest.webmanifest",
 ]) {
@@ -96,18 +107,32 @@ const readmeMd = readFileSync(README_PATH, "utf8");
 assert(readFileSync(resolve(DIST, "index.md"), "utf8") === readmeMd, "index.md must match README.md verbatim");
 assert(readFileSync(resolve(DIST, "llms.txt"), "utf8") === readmeMd, "llms.txt must match README.md verbatim");
 
-const ogBytes = readFileSync(resolve(DIST, "og.png"));
-const pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-assert(ogBytes.byteLength >= 24, "og.png is truncated");
-for (let i = 0; i < pngSig.length; i++) {
-  assert(ogBytes[i] === pngSig[i], "og.png does not start with a valid PNG signature");
+function assertPngDimensions(file: string, expectedW: number, expectedH: number): void {
+  const bytes = readFileSync(resolve(DIST, file));
+  const pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  assert(bytes.byteLength >= 24, `${file} is truncated`);
+  for (let i = 0; i < pngSig.length; i++) {
+    assert(bytes[i] === pngSig[i], `${file} does not start with a valid PNG signature`);
+  }
+  const ihdrType = bytes.subarray(12, 16).toString("ascii");
+  assert(ihdrType === "IHDR", `${file} missing IHDR chunk (got ${ihdrType})`);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const w = view.getUint32(16, false);
+  const h = view.getUint32(20, false);
+  assert(w === expectedW && h === expectedH, `${file} dimensions must be ${expectedW}x${expectedH} (got ${w}x${h})`);
 }
-const ihdrType = ogBytes.subarray(12, 16).toString("ascii");
-assert(ihdrType === "IHDR", `og.png missing IHDR chunk (got ${ihdrType})`);
-const ogView = new DataView(ogBytes.buffer, ogBytes.byteOffset, ogBytes.byteLength);
-const ogWidth = ogView.getUint32(16, false);
-const ogHeight = ogView.getUint32(20, false);
-assert(ogWidth === 1200 && ogHeight === 630, `og.png dimensions must be 1200x630 (got ${ogWidth}x${ogHeight})`);
+
+assertPngDimensions("og.png", 1200, 630);
+assertPngDimensions("favicon-32x32.png", 32, 32);
+assertPngDimensions("apple-touch-icon.png", 180, 180);
+
+const icoBytes = readFileSync(resolve(DIST, "favicon.ico"));
+assert(icoBytes.byteLength >= 22, "favicon.ico is truncated");
+const icoView = new DataView(icoBytes.buffer, icoBytes.byteOffset, icoBytes.byteLength);
+assert(
+  icoView.getUint16(0, true) === 0 && icoView.getUint16(2, true) === 1 && icoView.getUint16(4, true) === 2,
+  "favicon.ico must have a valid 2-frame ICO header",
+);
 
 // 5. Trim-A boundary guard: zero operational playbook leakage
 const combined = html + notFound + readFileSync(resolve(DIST, "index.md"), "utf8");
