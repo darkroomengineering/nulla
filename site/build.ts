@@ -23,6 +23,16 @@ const FAVICON_SVG =
   '<path fill="#f3efe5" d="M17 7a11 11 0 0 1 0 22Z"/>' +
   "</svg>";
 
+const FAVICON_SCROLL_JS =
+  '(()=>{const l=document.querySelector(\'link[type="image/svg+xml"]\');if(!l)return;' +
+  'const b=l.href,m=matchMedia("(prefers-reduced-motion:reduce)"),s=8;let p=0,r=0,h=Math.max(1,innerHeight*.35);' +
+  'const u=()=>{r=0;const n=m.matches?0:Math.min(s,Math.max(0,Math.round((scrollY/h)*s)));if(n===p)return;p=n;const d=n*.25;' +
+  'l.href=b.replace("M15%203","M15%20"+(3+d)).replace("M17%207","M17%20"+(7-d))};' +
+  'const q=()=>{if(!r)r=requestAnimationFrame(u)};' +
+  'addEventListener("scroll",q,{passive:true});' +
+  'addEventListener("resize",()=>{h=Math.max(1,innerHeight*.35);q()},{passive:true});' +
+  'm.addEventListener("change",u);u()})();';
+
 const AXIOMS: readonly string[] = [
   "No framework, library or third-party UI runtime ships to a web visitor.",
   "Native apps ship without webview wrappers or cross-platform UI runtimes.",
@@ -295,13 +305,14 @@ function buildHomeHtml(
   <footer class="colophon column">
     <div class="mark" aria-hidden="true"></div>
     <p>Nulla is a work of <a href="${DARKROOM_URL}">Darkroom Engineering</a>.</p>
-    <p class="specs">This page uses no frameworks or JavaScript.<br>One request. ${transferGzipLabel} compressed.</p>
+    <p class="specs">This page uses no frameworks. Only web standards.<br>One request. ${transferGzipLabel} compressed.</p>
     <nav aria-label="Resources">
       <a href="${REPO_URL}">Source</a>
       <a href="/index.md">Markdown</a>
       <a href="/llms.txt">llms.txt</a>
     </nav>
   </footer>
+  <script>${FAVICON_SCROLL_JS}</script>
 </body>
 </html>
 `;
@@ -446,10 +457,11 @@ async function main() {
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE_ORIGIN}/</loc><lastmod>${lastmod}</lastmod></url>\n</urlset>\n`,
   );
 
+  const jsBytes = Buffer.byteLength(FAVICON_SCROLL_JS);
   console.log(
     `Built Nulla manifesto -> ${DIST_DIR}\n` +
       `  index.html: ${rawBytes} B (${(rawBytes / 1000).toFixed(1)} KB) raw / ${finalGzipBytes} B (${transferGzipLabel}) gzip\n` +
-      `  shipped JS: 0 B\n` +
+      `  shipped JS: ${jsBytes} B inline (0 external)\n` +
       `  document requests: 1`,
   );
 }
