@@ -11,14 +11,26 @@ const SITE_ORIGIN = (process.env.NULLA_SITE_ORIGIN || "https://nulla.run").repla
 const REPO_URL = "https://github.com/darkroomengineering/nulla";
 const DARKROOM_URL = "https://darkroom.engineering";
 
+const TITLE = "Nulla — The weight of code";
+const DESCRIPTION =
+  "Code is cheap to write. Expensive to run. Nulla is how Darkroom Engineering builds software that earns its cycles.";
+const OG_IMAGE_ALT = "Two ivory semicircles, slightly displaced against a dark background.";
+
+const FAVICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
+  '<rect width="32" height="32" fill="#121310"/>' +
+  '<path fill="#f3efe5" d="M15 2a12 12 0 0 0 0 24Z"/>' +
+  '<path fill="#f3efe5" d="M17 6a12 12 0 0 1 0 24Z"/>' +
+  "</svg>";
+
 const AXIOMS: readonly string[] = [
-  "No framework, library, or third-party UI runtime ships to web visitors.",
-  "No webview wrapper or cross-platform UI runtime ships in a native app.",
-  "Every claim about speed, accessibility, or visual parity carries a measurement.",
-  "Accessibility meets WCAG 2.2 AA on web and each platform's assistive guidelines on native.",
-  "Code never detects or special-cases a test, and no secret ever leaks.",
-  "Client codebases stay the client's.",
-  "Takeovers preserve 1:1 visual and behavioral parity while regenerating everything beneath.",
+  "No framework, library or third-party UI runtime ships to a web visitor.",
+  "Native apps ship without webview wrappers or cross-platform UI runtimes.",
+  "Every claim about speed, accessibility or visual parity comes with a measurement.",
+  "Websites meet WCAG 2.2 AA. Native apps meet their platform\u2019s accessibility guidelines.",
+  "Code never detects or makes exceptions for a test. Secrets never leak.",
+  "The client\u2019s code belongs to the client.",
+  "When we take over a product, we preserve exactly how it looks and behaves while rebuilding everything underneath.",
 ];
 
 function writeOut(relPath: string, content: string | Uint8Array): void {
@@ -46,6 +58,12 @@ function pngChunk(type: string, data: Uint8Array): Uint8Array {
   return out;
 }
 
+function insideMark(x: number, y: number): boolean {
+  const left = x <= 595.5 && (x - 595.5) ** 2 + (y - 297) ** 2 <= 144 ** 2;
+  const right = x >= 604.5 && (x - 604.5) ** 2 + (y - 333) ** 2 <= 144 ** 2;
+  return left || right;
+}
+
 function buildOgPng(): Uint8Array {
   const w = 1200;
   const h = 630;
@@ -56,31 +74,20 @@ function buildOgPng(): Uint8Array {
     const row = y * stride;
     raw[row] = 0;
     for (let x = 0; x < w; x++) {
+      let covered = 0;
+      for (let sy = 0; sy < 4; sy++) {
+        for (let sx = 0; sx < 4; sx++) {
+          if (insideMark(x + (sx + 0.5) / 4, y + (sy + 0.5) / 4)) {
+            covered++;
+          }
+        }
+      }
+
+      const a = covered / 16;
       const off = row + 1 + x * 4;
-      let r = 10;
-      let g = 11;
-      let b = 12;
-
-      const inX = x >= 64 && x <= w - 65;
-      const inY = y >= 64 && y <= h - 65;
-      if (((x === 64 || x === w - 65) && inY) || ((y === 64 || y === h - 65) && inX)) {
-        r = 48;
-        g = 50;
-        b = 54;
-      }
-
-      const tickTL = (x >= 52 && x <= 76 && y === 64) || (y >= 52 && y <= 76 && x === 64);
-      const tickBR = (x >= w - 77 && x <= w - 53 && y === h - 65) || (y >= h - 77 && y <= h - 53 && x === w - 65);
-      const signalSq = x >= 590 && x <= 610 && y >= 305 && y <= 325;
-      if (tickTL || tickBR || signalSq) {
-        r = 255;
-        g = 77;
-        b = 26;
-      }
-
-      raw[off] = r;
-      raw[off + 1] = g;
-      raw[off + 2] = b;
+      raw[off] = Math.round(18 + (243 - 18) * a);
+      raw[off + 1] = Math.round(19 + (239 - 19) * a);
+      raw[off + 2] = Math.round(16 + (229 - 16) * a);
       raw[off + 3] = 255;
     }
   }
@@ -93,7 +100,12 @@ function buildOgPng(): Uint8Array {
   ihdr[9] = 6;
 
   const sig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  const parts = [sig, pngChunk("IHDR", ihdr), pngChunk("IDAT", deflateSync(raw, { level: 9 })), pngChunk("IEND", new Uint8Array(0))];
+  const parts = [
+    sig,
+    pngChunk("IHDR", ihdr),
+    pngChunk("IDAT", deflateSync(raw, { level: 9 })),
+    pngChunk("IEND", new Uint8Array(0)),
+  ];
   const out = new Uint8Array(parts.reduce((acc, p) => acc + p.length, 0));
   let offset = 0;
   for (const part of parts) {
@@ -103,18 +115,7 @@ function buildOgPng(): Uint8Array {
   return out;
 }
 
-function words(tokens: readonly { text: string; em?: boolean; dot?: boolean }[], startMs: number, stepMs = 85): string {
-  return tokens
-    .map((t, i) => {
-      const inner = t.em ? `<em>${t.text}</em>` : t.text;
-      const tail = t.dot ? '<span class="dot">.</span>' : "";
-      return `<span class="w" style="--d:${startMs + i * stepMs}ms">${inner}${tail}</span>`;
-    })
-    .join(" ");
-}
-
-function buildHomeHtml(minifiedCss: string, transferGzipLabel: string): string {
-  const description = "Code is cheap to write. Expensive to run. Nulla is Darkroom Engineering's philosophy for software built without excess.";
+function buildHomeHtml(minifiedCss: string, iconHref: string, transferGzipLabel: string): string {
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -129,142 +130,92 @@ function buildHomeHtml(minifiedCss: string, transferGzipLabel: string): string {
         "@id": `${SITE_ORIGIN}/#website`,
         name: "Nulla",
         url: `${SITE_ORIGIN}/`,
-        description,
+        description: DESCRIPTION,
         publisher: { "@id": `${SITE_ORIGIN}/#org` },
       },
     ],
   };
 
-  const p1 = words(
-    [
-      { text: "Code" },
-      { text: "is" },
-      { text: "cheap", em: true },
-      { text: "to", em: true },
-      { text: "write", em: true, dot: true },
-    ],
-    40,
-  );
-  const p2 = words(
-    [
-      { text: "Expensive", em: true },
-      { text: "to", em: true },
-      { text: "run", em: true, dot: true },
-    ],
-    620,
-  );
-  const p3 = words(
-    [
-      { text: "Nothing" },
-      { text: "ships" },
-      { text: "that" },
-      { text: "doesn't" },
-      { text: "earn" },
-      { text: "its" },
-      { text: "cycles." },
-    ],
-    1020,
-    55,
-  );
-
-  const axiomsHtml = AXIOMS.map((line) => `<li>${line}</li>`).join("");
+  const axiomsHtml = AXIOMS.map(
+    (line, i) => `<li><span class="index" aria-hidden="true">${i + 1}</span><span>${line}</span></li>`,
+  ).join("");
 
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nulla</title>
-  <meta name="description" content="${description}">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f3ee">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0b0c">
+  <title>${TITLE}</title>
+  <meta name="description" content="${DESCRIPTION}">
+  <meta name="theme-color" content="#121310">
   <link rel="canonical" href="${SITE_ORIGIN}/">
   <link rel="alternate" type="text/markdown" href="/index.md">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="${iconHref}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Nulla">
-  <meta property="og:title" content="Nulla">
-  <meta property="og:description" content="${description}">
+  <meta property="og:title" content="${TITLE}">
+  <meta property="og:description" content="${DESCRIPTION}">
   <meta property="og:url" content="${SITE_ORIGIN}/">
   <meta property="og:image" content="${SITE_ORIGIN}/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${OG_IMAGE_ALT}">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Nulla">
-  <meta name="twitter:description" content="${description}">
+  <meta name="twitter:title" content="${TITLE}">
+  <meta name="twitter:description" content="${DESCRIPTION}">
   <meta name="twitter:image" content="${SITE_ORIGIN}/og.png">
+  <meta name="twitter:image:alt" content="${OG_IMAGE_ALT}">
   <style>${minifiedCss}</style>
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
 </head>
 <body>
-  <a class="skip-link" href="#manifesto">Skip to manifesto</a>
+  <a class="skip-link" href="#manifesto">Skip to essay</a>
+
   <main>
-    <section class="stage" aria-label="Nulla thesis">
-      <header class="top-bar">
-        <a class="wordmark" href="/" aria-label="Nulla">
-          <span>NULLA</span><span class="slash" aria-hidden="true">/</span><span class="zero" aria-hidden="true">00</span>
-        </a>
-        <a class="studio-link" href="${DARKROOM_URL}" rel="noopener noreferrer">Darkroom</a>
-      </header>
+    <section class="stage" aria-labelledby="title">
+      <a class="wordmark" href="/" aria-label="Nulla home">Nulla</a>
 
-      <h1 class="sr-only">Nulla. Code is cheap to write. Expensive to run. Nothing ships that doesn't earn its cycles.</h1>
-      <div class="thesis" aria-hidden="true">
-        <p class="phrase phrase-1">${p1}</p>
-        <p class="phrase phrase-2">${p2}</p>
-        <p class="phrase phrase-3">${p3}</p>
+      <div class="cover">
+        <div class="mark" aria-hidden="true"></div>
+        <h1 id="title">The weight of code.</h1>
       </div>
 
-      <div class="stage-foot">
-        <a class="scroll-cue" href="#manifesto">
-          <span class="cal-sq" aria-hidden="true"></span>
-          <span>Read ↓</span>
-        </a>
-        <span>0 B JS · 1 Request</span>
-      </div>
+      <a class="read" href="#manifesto">Read <span aria-hidden="true">↓</span></a>
     </section>
 
-    <section id="manifesto" class="sheet" aria-labelledby="manifesto-label">
-      <div class="sheet-col">
-        <div class="letter">
-          <p id="manifesto-label" class="label">00 / Subtraction</p>
-          <p>For twenty years, software optimized for the cost of writing it. Frameworks, abstraction layers, shared runtimes — all built to save human keystrokes.</p>
-          <p><strong>That trade is over.</strong> Writing code is now nearly free. Running it is not.</p>
-          <p>Every instruction a device executes still costs battery, latency, heat, and attention. So we subtracted.</p>
-          <p><strong>Nulla</strong> is how Darkroom builds software when agents own the code: the lowest-level APIs each platform offers, zero frameworks shipped to visitors, zero cross-platform wrappers on native, and every claim backed by real hardware.</p>
-          <p>Web. Apple. Windows. Android. TV. Backend. No compromises between them. No common denominator.</p>
-          <p><strong>Nothing unnecessary remains.</strong></p>
-        </div>
-
-        <div class="axioms-wrap">
-          <p class="label">01 / Seven lines</p>
-          <ol class="axioms">${axiomsHtml}</ol>
-        </div>
-      </div>
+    <section class="essay column" aria-labelledby="manifesto">
+      <h2 id="manifesto" tabindex="-1">Code is cheap to write.<br>Expensive to run.</h2>
+      <p>You can feel the cost in the warmth of a phone. In the pause between a touch and its answer. In the last hour of a battery.</p>
+      <p>For years, we built tools to save ourselves the trouble of writing software. Some of that trouble found its way into the hands of everyone who used it.</p>
+      <p>Now an agent can write in seconds what once took us days. The machine in your hand still has to run it.</p>
+      <p>Nulla is how we build software at Darkroom Engineering.</p>
+      <p>We begin with what the platform already knows how to do. We finish what we can before the software reaches you. We build for the particular qualities of each device.</p>
+      <p>A website, an app, a television, a server. Each has its own nature.</p>
+      <p><em>Every instruction should earn its place.</em></p>
     </section>
 
-    <footer class="colophon-outer">
-      <div class="colophon">
-        <dl class="colophon-specs" aria-label="Page build telemetry">
-          <div><dt>Frameworks</dt><dd>0</dd></div>
-          <div><dt>JavaScript</dt><dd>0 B</dd></div>
-          <div><dt>Transfer</dt><dd>${transferGzipLabel}</dd></div>
-          <div><dt>Requests</dt><dd>1</dd></div>
-        </dl>
-        <nav class="colophon-links" aria-label="Links">
-          <a class="inquire" href="${DARKROOM_URL}" rel="noopener noreferrer">Work with Darkroom →</a>
-          <a href="${REPO_URL}" rel="noopener noreferrer">GitHub</a>
-          <a href="/llms.txt">/llms.txt</a>
-        </nav>
-      </div>
-    </footer>
+    <section class="lines column" aria-labelledby="seven-lines">
+      <h2 id="seven-lines">Seven lines</h2>
+      <ol class="axioms" role="list">${axiomsHtml}</ol>
+    </section>
   </main>
+
+  <footer class="colophon column">
+    <div class="mark" aria-hidden="true"></div>
+    <p>Nulla is a work of <a href="${DARKROOM_URL}">Darkroom Engineering</a>.</p>
+    <p class="specs">This page uses no frameworks or JavaScript.<br>One request. ${transferGzipLabel} compressed.</p>
+    <nav aria-label="Resources">
+      <a href="${REPO_URL}">Source</a>
+      <a href="/index.md">Markdown</a>
+      <a href="/llms.txt">llms.txt</a>
+    </nav>
+  </footer>
 </body>
 </html>
 `;
 }
 
-function build404Html(minifiedCss: string): string {
+function build404Html(minifiedCss: string, iconHref: string): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -272,25 +223,25 @@ function build404Html(minifiedCss: string): string {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>404 — Nulla</title>
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f3ee">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0b0c">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta name="theme-color" content="#121310">
+  <link rel="icon" type="image/svg+xml" href="${iconHref}">
   <style>${minifiedCss}</style>
 </head>
 <body>
-  <main class="not-found">
-    <header class="top-bar">
-      <a class="wordmark" href="/" aria-label="Nulla">
-        <span>NULLA</span><span class="slash" aria-hidden="true">/</span><span class="zero" aria-hidden="true">00</span>
-      </a>
-      <a class="studio-link" href="${DARKROOM_URL}" rel="noopener noreferrer">Darkroom</a>
-    </header>
-    <div class="not-found-body">
-      <p class="label">404</p>
-      <h1>Nothing here.</h1>
-      <p><a href="/">Return to Nulla</a> or read <a href="/llms.txt">/llms.txt</a>.</p>
-    </div>
-    <div class="stage-foot"><span>0 B JS</span><span>${SITE_ORIGIN}</span></div>
+  <main>
+    <section class="stage not-found" aria-labelledby="title">
+      <a class="wordmark" href="/" aria-label="Nulla home">Nulla</a>
+
+      <div class="cover">
+        <div class="mark" aria-hidden="true"></div>
+        <div class="message">
+          <p class="status">404</p>
+          <h1 id="title">Nothing here.</h1>
+        </div>
+      </div>
+
+      <a class="return" href="/">Return to Nulla</a>
+    </section>
   </main>
 </body>
 </html>
@@ -308,14 +259,31 @@ async function main() {
   if (!cssBuild.success) throw new Error("CSS minification failed");
   const minifiedCss = (await cssBuild.outputs[0].text()).trim();
 
-  // Two-pass build so the colophon displays the exact gzip transfer size of index.html itself
-  const draftHtml = buildHomeHtml(minifiedCss, "0.0 KB");
-  const exactKb = (gzipSync(draftHtml).byteLength / 1024).toFixed(1);
-  const finalHtml = buildHomeHtml(minifiedCss, `${exactKb} KB`);
+  const iconHref = `data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}`;
+
+  let transferGzipLabel = "0.0 KB";
+  let finalHtml = "";
+  let stabilized = false;
+
+  for (let i = 0; i < 5; i++) {
+    finalHtml = buildHomeHtml(minifiedCss, iconHref, transferGzipLabel);
+    const nextLabel = `${(gzipSync(finalHtml).byteLength / 1000).toFixed(1)} KB`;
+    if (nextLabel === transferGzipLabel) {
+      stabilized = true;
+      break;
+    }
+    transferGzipLabel = nextLabel;
+  }
+
+  if (!stabilized) {
+    throw new Error(`Homepage gzip transfer label failed to stabilize (last: ${transferGzipLabel})`);
+  }
+
+  const rawBytes = Buffer.byteLength(finalHtml);
   const finalGzipBytes = gzipSync(finalHtml).byteLength;
 
   writeOut("index.html", finalHtml);
-  writeOut("404.html", build404Html(minifiedCss));
+  writeOut("404.html", build404Html(minifiedCss, iconHref));
 
   const readmeMd = readFileSync(resolve(SITE_DIR, "..", "README.md"), "utf8");
   writeOut("index.md", readmeMd);
@@ -325,25 +293,24 @@ async function main() {
     `# 404 — Nothing here\n\n- [Nulla](${SITE_ORIGIN}/)\n- [llms.txt](${SITE_ORIGIN}/llms.txt)\n`,
   );
 
-  const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#0a0b0c"/><rect x="8" y="8" width="48" height="48" fill="none" stroke="#f0efe9" stroke-opacity="0.24" stroke-width="1.5"/><rect x="8" y="8" width="10" height="4" fill="#ff4d1a"/><text x="32" y="41" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="24" font-weight="700" fill="#f0efe9">00</text></svg>\n`;
-  writeOut("favicon.svg", faviconSvg);
+  writeOut("favicon.svg", `${FAVICON_SVG}\n`);
   writeOut("og.png", buildOgPng());
   writeOut(
     "manifest.webmanifest",
-    JSON.stringify(
+    `${JSON.stringify(
       {
         name: "Nulla",
         short_name: "Nulla",
-        description: "Code is cheap to write. Expensive to run.",
+        description: DESCRIPTION,
         start_url: "/",
         display: "standalone",
-        background_color: "#0a0b0c",
-        theme_color: "#0a0b0c",
+        background_color: "#121310",
+        theme_color: "#121310",
         icons: [{ src: "/favicon.svg", sizes: "any", type: "image/svg+xml" }],
       },
       null,
       2,
-    ) + "\n",
+    )}\n`,
   );
   writeOut(
     "robots.txt",
@@ -372,7 +339,7 @@ async function main() {
 
   console.log(
     `Built Nulla manifesto -> ${DIST_DIR}\n` +
-      `  index.html: ${(Buffer.byteLength(finalHtml) / 1024).toFixed(1)} KB raw / ${(finalGzipBytes / 1024).toFixed(2)} KB gzip\n` +
+      `  index.html: ${rawBytes} B (${(rawBytes / 1000).toFixed(1)} KB) raw / ${finalGzipBytes} B (${transferGzipLabel}) gzip\n` +
       `  shipped JS: 0 B\n` +
       `  document requests: 1`,
   );

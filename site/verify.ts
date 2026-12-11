@@ -4,39 +4,124 @@ import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const DIST = resolve(import.meta.dir, "dist");
+const README_PATH = resolve(import.meta.dir, "..", "README.md");
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) throw new Error(msg);
 }
 
+function countTag(markup: string, tag: string): number {
+  return (markup.match(new RegExp(`<${tag}\\b`, "gi")) ?? []).length;
+}
+
 const html = readFileSync(resolve(DIST, "index.html"), "utf8");
 const gzipBytes = gzipSync(html).byteLength;
+const expectedGzipLabel = `${(gzipBytes / 1000).toFixed(1)} KB`;
 
-// 1. Zero JS, single request, ultra-lean total document
+// 1. Zero JS, strict single request, ultra-lean total document
 assert(!/<script\b(?![^>]*type="application\/ld\+json")/i.test(html), "index.html must ship 0 bytes of executable JS");
 assert(!/<link\b[^>]*rel="stylesheet"/i.test(html), "index.html should stay a single-request self-contained document");
-assert(gzipBytes <= 8192, `index.html gzip (${gzipBytes} B) exceeds 8 KB ceiling`);
+assert(!/<link\b[^>]*rel="manifest"/i.test(html), "index.html must omit external manifest link to remain 1 request");
+assert(
+  !/<link\b[^>]*rel="(?:preload|prefetch|preconnect)"/i.test(html),
+  "index.html must not preload, prefetch, or preconnect external resources",
+);
+assert(
+  /<link\b[^>]*rel="icon"[^>]*href="data:image\/svg\+xml,/i.test(html),
+  "index.html favicon must be an inline data:image/svg+xml URI",
+);
+assert(gzipBytes <= 8192, `index.html gzip (${gzipBytes} B) exceeds 8,192 B ceiling`);
 assert(html.includes('rel="canonical"'), "index.html missing canonical URL");
+assert(
+  html.includes('<link rel="alternate" type="text/markdown" href="/index.md">'),
+  "index.html missing Markdown alternate link",
+);
 assert(html.includes('class="skip-link"'), "index.html missing skip-link");
+
+const labelMatch = /One request\.\s+([0-9]+\.[0-9]+ KB)\s+compressed\./.exec(html);
+assert(Boolean(labelMatch?.[1]), "index.html missing compressed transfer label");
+assert(
+  labelMatch?.[1] === expectedGzipLabel,
+  `index.html transfer label (${labelMatch?.[1]}) does not match actual gzip size (${expectedGzipLabel})`,
+);
 
 const ldMatch = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/i.exec(html);
 assert(Boolean(ldMatch?.[1]), "index.html missing JSON-LD");
-JSON.parse(ldMatch?.[1] ?? "");
+const ldJson = JSON.parse(ldMatch?.[1] ?? "") as { "@graph"?: { "@type"?: string }[] };
+const ldTypes = new Set((ldJson["@graph"] ?? []).map((node) => node["@type"]));
+assert(ldTypes.has("Organization") && ldTypes.has("WebSite"), "JSON-LD must include Organization and WebSite");
 
-// 2. Real 404 (noindex, no canonical)
+// 2. Semantic document structure
+assert(countTag(html, "h1") === 1, `index.html must have exactly 1 <h1> (found ${countTag(html, "h1")})`);
+assert(countTag(html, "h2") === 2, `index.html must have exactly 2 <h2> (found ${countTag(html, "h2")})`);
+assert(countTag(html, "main") === 1, `index.html must have exactly 1 <main> (found ${countTag(html, "main")})`);
+assert(countTag(html, "footer") === 1, `index.html must have exactly 1 <footer> (found ${countTag(html, "footer")})`);
+const axiomsMatch = /<ol\b[^>]*class="axioms"[^>]*>([\s\S]*?)<\/ol>/i.exec(html);
+assert(Boolean(axiomsMatch?.[1]), 'index.html missing <ol class="axioms">');
+const axiomCount = countTag(axiomsMatch?.[1] ?? "", "li");
+assert(axiomCount === 7, `<ol class="axioms"> must contain exactly 7 <li> items (found ${axiomCount})`);
+
+// 3. Real 404 (noindex, no canonical, no JSON-LD, no social metadata, strict 1 request)
 const notFound = readFileSync(resolve(DIST, "404.html"), "utf8");
+assert(!/<script\b/i.test(notFound), "404.html must contain zero script tags (no JS, no JSON-LD)");
+assert(!/<link\b[^>]*rel="stylesheet"/i.test(notFound), "404.html must not link an external stylesheet");
+assert(!/<link\b[^>]*rel="manifest"/i.test(notFound), "404.html must omit external manifest link");
+assert(
+  !/<link\b[^>]*rel="(?:preload|prefetch|preconnect)"/i.test(notFound),
+  "404.html must not preload, prefetch, or preconnect external resources",
+);
+assert(
+  /<link\b[^>]*rel="icon"[^>]*href="data:image\/svg\+xml,/i.test(notFound),
+  "404.html favicon must be an inline data:image/svg+xml URI",
+);
 assert(notFound.includes('content="noindex, nofollow"'), "404.html missing noindex, nofollow");
 assert(!notFound.includes('rel="canonical"'), "404.html must not declare a canonical URL");
+assert(!/property="og:|name="twitter:/i.test(notFound), "404.html must omit homepage social metadata");
 
-// 3. Discovery files
-for (const file of ["index.md", "llms.txt", "404.md", "robots.txt", "sitemap.xml", "favicon.svg", "og.png", "manifest.webmanifest"]) {
+// 4. Discovery files & OG PNG geometry
+for (const file of [
+  "index.md",
+  "llms.txt",
+  "404.md",
+  "robots.txt",
+  "sitemap.xml",
+  "favicon.svg",
+  "og.png",
+  "manifest.webmanifest",
+]) {
   assert(existsSync(resolve(DIST, file)), `Missing ${file}`);
 }
 
-// 4. Trim-A boundary guard: zero operational playbook leakage
-const combined = html + readFileSync(resolve(DIST, "index.md"), "utf8");
-for (const forbidden of ["profiles/", "evidence/", "blueprints/", "contracts/", "altool", "PlistBuddy", "occlusionState", "feTurbulence"]) {
+const readmeMd = readFileSync(README_PATH, "utf8");
+assert(readFileSync(resolve(DIST, "index.md"), "utf8") === readmeMd, "index.md must match README.md verbatim");
+assert(readFileSync(resolve(DIST, "llms.txt"), "utf8") === readmeMd, "llms.txt must match README.md verbatim");
+
+const ogBytes = readFileSync(resolve(DIST, "og.png"));
+const pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+assert(ogBytes.byteLength >= 24, "og.png is truncated");
+for (let i = 0; i < pngSig.length; i++) {
+  assert(ogBytes[i] === pngSig[i], "og.png does not start with a valid PNG signature");
+}
+const ihdrType = ogBytes.subarray(12, 16).toString("ascii");
+assert(ihdrType === "IHDR", `og.png missing IHDR chunk (got ${ihdrType})`);
+const ogView = new DataView(ogBytes.buffer, ogBytes.byteOffset, ogBytes.byteLength);
+const ogWidth = ogView.getUint32(16, false);
+const ogHeight = ogView.getUint32(20, false);
+assert(ogWidth === 1200 && ogHeight === 630, `og.png dimensions must be 1200x630 (got ${ogWidth}x${ogHeight})`);
+
+// 5. Trim-A boundary guard: zero operational playbook leakage
+const combined = html + notFound + readFileSync(resolve(DIST, "index.md"), "utf8");
+for (const forbidden of [
+  "profiles/",
+  "evidence/",
+  "blueprints/",
+  "contracts/",
+  "altool",
+  "PlistBuddy",
+  "occlusionState",
+  "feTurbulence",
+]) {
   assert(!combined.includes(forbidden), `Operational detail leaked into public build: ${forbidden}`);
 }
 
-console.log(`PASS site/verify.ts (0 B JS, 1 request, ${(gzipBytes / 1024).toFixed(2)} KB gzip, Trim A verified)`);
+console.log(`PASS site/verify.ts (0 B JS, 1 request, ${gzipBytes} B / ${expectedGzipLabel} gzip, Trim A verified)`);
