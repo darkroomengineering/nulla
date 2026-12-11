@@ -18,8 +18,13 @@ const html = readFileSync(resolve(DIST, "index.html"), "utf8");
 const gzipBytes = gzipSync(html).byteLength;
 const expectedGzipLabel = `${(gzipBytes / 1000).toFixed(1)} KB`;
 
-// 1. Zero JS, strict single request, ultra-lean total document
-assert(!/<script\b(?![^>]*type="application\/ld\+json")/i.test(html), "index.html must ship 0 bytes of executable JS");
+// 1. Micro inline JS only (zero external scripts), strict single request, ultra-lean total document
+assert(!/<script\b[^>]*\bsrc=/i.test(html), "index.html must not load external scripts");
+const execScripts = [...html.matchAll(/<script\b(?![^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/gi)];
+assert(execScripts.length <= 1, `index.html may contain at most 1 inline script (found ${execScripts.length})`);
+const inlineJsBytes = execScripts.reduce((acc, m) => acc + Buffer.byteLength(m[1] ?? ""), 0);
+assert(inlineJsBytes <= 768, `index.html inline JS (${inlineJsBytes} B) exceeds 768 B budget`);
+assert(!html.includes("no frameworks or JavaScript"), "index.html must not claim zero JavaScript when shipping inline JS");
 assert(!/<link\b[^>]*rel="stylesheet"/i.test(html), "index.html should stay a single-request self-contained document");
 assert(!/<link\b[^>]*rel="manifest"/i.test(html), "index.html must omit external manifest link to remain 1 request");
 assert(
@@ -149,4 +154,6 @@ for (const forbidden of [
   assert(!combined.includes(forbidden), `Operational detail leaked into public build: ${forbidden}`);
 }
 
-console.log(`PASS site/verify.ts (0 B JS, 1 request, ${gzipBytes} B / ${expectedGzipLabel} gzip, Trim A verified)`);
+console.log(
+  `PASS site/verify.ts (${inlineJsBytes} B inline JS, 1 request, ${gzipBytes} B / ${expectedGzipLabel} gzip, Trim A verified)`,
+);
