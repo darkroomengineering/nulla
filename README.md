@@ -2,15 +2,17 @@
 
 > Code is cheap to write. Expensive to run.
 
-For twenty years, software optimized for the cost of writing it. Frameworks, abstraction layers, and shared runtimes were built to save human keystrokes. That trade is over. Writing code is now nearly free; running it is not.
+Nulla is a programming standard for making the most of the machine you have.
 
-Every instruction a device executes still costs battery, latency, heat, and attention. Nulla is how [Darkroom Engineering](https://darkroom.engineering) builds websites, native apps, TV software, and backend services when agents own the implementation — subtracting everything that does not earn its cycles.
+Faster hardware gives us a choice. We can spend the extra capacity on richer experiences, or spend it making the same software easier to produce. A shortcut taken once by a developer can become work repeated on every device, every launch, every frame.
+
+AI makes it practical to write and maintain separate implementations for each platform. Spend that capacity on specialization. Give the user the benefit of faster hardware in responsiveness, battery life, or something the machine could never do before.
 
 ## Three principles
 
-1. **Go as low as the platform allows.** Reach for the native system APIs in every layer: shipped code, UI, and build tooling. Precompute everything known at build time.
-2. **Use what the platform ships today.** Build on current browser, OS, and language standards before writing your own layer.
-3. **Use each platform to its fullest.** Web, Apple, Windows, Android, TV, and backend each do things the others cannot. Build natively for each instead of shipping a lowest common denominator.
+1. **Go as low as the platform allows.** Start with the machine's capabilities. Use the most direct interface that preserves correctness, safety, accessibility, and the intended experience.
+2. **Use what the platform ships.** Learn its instructions, system services, controls, and design conventions before building a layer of your own.
+3. **Spend code to save computation.** Specialize for each target. Move work out of the user's way, preferably all the way back to the build. Source line count is never a reason to make a device do more work.
 
 ## Seven lines
 
