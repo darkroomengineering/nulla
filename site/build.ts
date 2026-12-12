@@ -353,6 +353,13 @@ function build404Html(minifiedCss: string, iconPngHref: string, iconSvgHref: str
 }
 
 async function main() {
+  // Both Markdown endpoints publish the README verbatim.
+  const readmeMd = readFileSync(resolve(SITE_DIR, "..", "README.md"), "utf8");
+  const headings = readmeMd.match(/^#+ .+$/gm) ?? [];
+  if (headings.join("\n") !== "# Nulla\n## Three principles\n## Seven lines") {
+    throw new Error("Review README sections before publishing the public manifesto");
+  }
+
   rmSync(DIST_DIR, { recursive: true, force: true });
   mkdirSync(DIST_DIR, { recursive: true });
 
@@ -393,7 +400,6 @@ async function main() {
   writeOut("index.html", finalHtml);
   writeOut("404.html", build404Html(minifiedCss, iconPngHref, iconSvgHref));
 
-  const readmeMd = readFileSync(resolve(SITE_DIR, "..", "README.md"), "utf8");
   writeOut("index.md", readmeMd);
   writeOut("llms.txt", readmeMd);
   writeOut(
