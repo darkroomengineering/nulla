@@ -23,15 +23,6 @@ const FAVICON_SVG =
   '<path fill="#f3efe5" d="M17 7a11 11 0 0 1 0 22Z"/>' +
   "</svg>";
 
-const FAVICON_SCROLL_JS =
-  '(()=>{const l=document.querySelector(\'link[type="image/svg+xml"]\');if(!l)return;' +
-  'const b=l.href,m=matchMedia("(prefers-reduced-motion:reduce)"),s=8;let p=0,r=0,h=Math.max(1,innerHeight*.35);' +
-  'const u=()=>{r=0;const n=m.matches?0:Math.min(s,Math.max(0,Math.round((scrollY/h)*s)));if(n===p)return;p=n;const d=n*.25;' +
-  'l.href=b.replace("M15%203","M15%20"+(3+d)).replace("M17%207","M17%20"+(7-d))};' +
-  'const q=()=>{if(!r)r=requestAnimationFrame(u)};' +
-  'addEventListener("scroll",q,{passive:true});' +
-  'addEventListener("resize",()=>{h=Math.max(1,innerHeight*.35);q()},{passive:true});' +
-  'm.addEventListener("change",u);u()})();';
 
 const AXIOMS: readonly string[] = [
   "No framework, library or third-party UI runtime ships to a web visitor.",
@@ -216,6 +207,7 @@ function buildHomeHtml(
   iconPngHref: string,
   iconSvgHref: string,
   transferGzipLabel: string,
+  inlineJs: string,
 ): string {
   const jsonLd = {
     "@context": "https://schema.org",
@@ -312,7 +304,7 @@ function buildHomeHtml(
       <a href="/llms.txt">llms.txt</a>
     </nav>
   </footer>
-  <script>${FAVICON_SCROLL_JS}</script>
+  <script>${inlineJs}</script>
 </body>
 </html>
 `;
@@ -370,6 +362,13 @@ async function main() {
   if (!cssBuild.success) throw new Error("CSS minification failed");
   const minifiedCss = (await cssBuild.outputs[0].text()).trim();
 
+  const jsBuild = await Bun.build({
+    entrypoints: [resolve(SRC_DIR, "main.js")],
+    minify: true,
+  });
+  if (!jsBuild.success) throw new Error("JS minification failed");
+  const inlineJs = (await jsBuild.outputs[0].text()).trim();
+
   const icon16Png = buildIconPng(16, true);
   const icon32Png = buildIconPng(32, true);
   const appleTouchPng = buildIconPng(180, false);
@@ -381,7 +380,7 @@ async function main() {
   let stabilized = false;
 
   for (let i = 0; i < 5; i++) {
-    finalHtml = buildHomeHtml(minifiedCss, iconPngHref, iconSvgHref, transferGzipLabel);
+    finalHtml = buildHomeHtml(minifiedCss, iconPngHref, iconSvgHref, transferGzipLabel, inlineJs);
     const nextLabel = `${(gzipSync(finalHtml).byteLength / 1000).toFixed(1)} KB`;
     if (nextLabel === transferGzipLabel) {
       stabilized = true;
@@ -463,7 +462,7 @@ async function main() {
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE_ORIGIN}/</loc><lastmod>${lastmod}</lastmod></url>\n</urlset>\n`,
   );
 
-  const jsBytes = Buffer.byteLength(FAVICON_SCROLL_JS);
+  const jsBytes = Buffer.byteLength(inlineJs);
   console.log(
     `Built Nulla manifesto -> ${DIST_DIR}\n` +
       `  index.html: ${rawBytes} B (${(rawBytes / 1000).toFixed(1)} KB) raw / ${finalGzipBytes} B (${transferGzipLabel}) gzip\n` +
