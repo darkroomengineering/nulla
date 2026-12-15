@@ -7,9 +7,9 @@
   --ember: #e4a37a;
   --rule: #363732;
 
-  --sans: "Helvetica Neue", Arial, system-ui, sans-serif;
-  --serif: "Iowan Old Style", "Palatino Linotype",
-    Palatino, Georgia, "Times New Roman", serif;
+  /* Replica ships only when the build has the font secrets (site/fonts.ts). */
+  --sans: "Replica", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --mono: "Replica Mono", ui-monospace, Menlo, monospace;
 
   --gutter: clamp(1.5rem, 4.444vw, 4rem);
   --measure: 35rem;
@@ -25,6 +25,8 @@ html {
   background: var(--ground);
   color: var(--paper);
   font-family: var(--sans);
+  /* One weight, no italic: never fake either. */
+  font-synthesis: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -47,7 +49,9 @@ p, li {
 }
 
 em {
-  font-style: italic;
+  font-family: var(--mono);
+  font-size: .9em;
+  font-style: normal;
 }
 
 ::selection {
@@ -148,9 +152,7 @@ footer a,
 }
 
 .cover h1 {
-  font-family: var(--serif);
   font-size: clamp(2rem, 1.5rem + 1.8vw, 3.125rem);
-  font-style: italic;
   font-weight: 400;
   letter-spacing: -.045em;
   line-height: 1.08;
@@ -233,7 +235,7 @@ footer a,
 
 .essay h2 {
   font: 400 clamp(2rem, 1.55rem + 1.85vw, 3.125rem)
-    / 1.14 var(--serif);
+    / 1.14 var(--sans);
   letter-spacing: -.042em;
   margin-block-end: clamp(2.5rem, 4.45vw, 4rem);
   scroll-margin-block-start: clamp(4rem, 12svh, 7rem);
@@ -241,7 +243,7 @@ footer a,
 
 .essay p {
   font: 400 clamp(1.3125rem, 1.13rem + .65vw, 1.6875rem)
-    / 1.48 var(--serif);
+    / 1.48 var(--sans);
   letter-spacing: -.018em;
 }
 
@@ -259,7 +261,7 @@ footer a,
 
 .lines h2 {
   font: 400 clamp(1.875rem, 1.5rem + 1.1vw, 2.5rem)
-    / 1.15 var(--serif);
+    / 1.15 var(--sans);
   letter-spacing: -.04em;
   margin-block-end: clamp(2.5rem, 4.45vw, 4rem);
 }
@@ -284,6 +286,7 @@ footer a,
 
 .index {
   color: var(--ash);
+  font-family: var(--mono);
   font-size: .8125rem;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
@@ -314,6 +317,7 @@ footer a,
 .colophon .specs,
 .colophon nav {
   margin-block-start: 1rem;
+  font-family: var(--mono);
   font-size: .875rem;
   letter-spacing: -.01em;
   line-height: 1.5;
@@ -337,7 +341,7 @@ footer a,
 
 .not-found .status {
   color: var(--ash);
-  font: 400 .875rem/1.5 var(--sans);
+  font: 400 .875rem/1.5 var(--mono);
   font-variant-numeric: tabular-nums;
 }
 

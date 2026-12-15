@@ -8,3 +8,4 @@ site/dist/
 *.tgz
 .vercel
 .env*
+.fonts/
