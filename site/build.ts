@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { deflateSync, gzipSync } from "node:zlib";
+import { fontFaceCss, pageChars } from "./fonts.ts";
 
 const SITE_DIR = resolve(import.meta.dir);
 const SRC_DIR = resolve(SITE_DIR, "src");
@@ -389,12 +390,19 @@ async function main() {
   const iconPngHref = `data:image/png;base64,${Buffer.from(icon32Png).toString("base64")}`;
   const iconSvgHref = `data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}`;
 
+  // Text does not depend on the CSS, so a first render gives the characters the fonts must cover.
+  const usedChars = new Set([
+    ...pageChars(buildHomeHtml(minifiedCss, iconPngHref, iconSvgHref, "0.0 KB", inlineJs)),
+    ...pageChars(build404Html(minifiedCss, iconPngHref, iconSvgHref)),
+  ]);
+  const css = fontFaceCss(usedChars) + minifiedCss;
+
   let transferGzipLabel = "0.0 KB";
   let finalHtml = "";
   let stabilized = false;
 
   for (let i = 0; i < 5; i++) {
-    finalHtml = buildHomeHtml(minifiedCss, iconPngHref, iconSvgHref, transferGzipLabel, inlineJs);
+    finalHtml = buildHomeHtml(css, iconPngHref, iconSvgHref, transferGzipLabel, inlineJs);
     const nextLabel = `${(gzipSync(finalHtml).byteLength / 1000).toFixed(1)} KB`;
     if (nextLabel === transferGzipLabel) {
       stabilized = true;
@@ -411,7 +419,7 @@ async function main() {
   const finalGzipBytes = gzipSync(finalHtml).byteLength;
 
   writeOut("index.html", finalHtml);
-  writeOut("404.html", build404Html(minifiedCss, iconPngHref, iconSvgHref));
+  writeOut("404.html", build404Html(css, iconPngHref, iconSvgHref));
 
   writeOut("index.md", readmeMd);
   writeOut("llms.txt", readmeMd);
