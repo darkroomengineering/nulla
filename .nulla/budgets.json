@@ -45,8 +45,10 @@
               "unit": "bytes"
             },
             "compressedTransfer": {
-              "limit": 8192,
-              "unit": "bytes"
+              "limit": 16384,
+              "unit": "bytes",
+              "approvedBy": "arzafran",
+              "approvedAt": "2026-12-15T21:00:00Z"
             },
             "javaScriptExecution": {
               "limit": 5,
@@ -111,8 +113,10 @@
               "unit": "bytes"
             },
             "compressedTransfer": {
-              "limit": 8192,
-              "unit": "bytes"
+              "limit": 16384,
+              "unit": "bytes",
+              "approvedBy": "arzafran",
+              "approvedAt": "2026-12-15T21:00:00Z"
             },
             "javaScriptExecution": {
               "limit": 16,

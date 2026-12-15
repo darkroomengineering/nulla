@@ -39,7 +39,7 @@ assert(
   /<link\b[^>]*rel="icon"[^>]*href="data:image\/svg\+xml,/i.test(html),
   "index.html SVG favicon must be an inline data:image/svg+xml URI",
 );
-assert(gzipBytes <= 8192, `index.html gzip (${gzipBytes} B) exceeds 8,192 B ceiling`);
+assert(gzipBytes <= 16384, `index.html gzip (${gzipBytes} B) exceeds 16,384 B ceiling`);
 assert(html.includes('rel="canonical"'), "index.html missing canonical URL");
 assert(
   html.includes('<link rel="alternate" type="text/markdown" href="/index.md">'),
