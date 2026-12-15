@@ -15,6 +15,8 @@ const TITLE = "Nulla — The weight of code";
 const DESCRIPTION =
   "Code is cheap to write. Expensive to run. Nulla is how Darkroom Engineering builds software that earns its cycles.";
 const OG_IMAGE_ALT = "Two ivory semicircles, slightly displaced against a dark background.";
+// IndexNow keys are public by design: search engines fetch /<key>.txt to confirm site ownership.
+const INDEXNOW_KEY = "50e395f735686bc2aa247147d8476186";
 
 const FAVICON_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
@@ -33,6 +35,18 @@ const AXIOMS: readonly string[] = [
   "The client\u2019s code belongs to the client.",
   "When we take over a product, we preserve exactly how it looks and behaves while rebuilding everything underneath.",
 ];
+
+// The sitemap's lastmod is the commit date of the last change to published content, so the same
+// commit always builds the same bytes. Without git history the element is omitted, never guessed.
+function contentLastmod(): string | undefined {
+  for (const args of [["--", "README.md", "site"], []]) {
+    const out = Bun.spawnSync(["git", "log", "-1", "--format=%cs", ...args], { cwd: resolve(SITE_DIR, "..") });
+    const date = out.success ? out.stdout.toString().trim() : "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+  }
+  console.warn("sitemap.xml: no git history, omitting lastmod");
+  return undefined;
+}
 
 function writeOut(relPath: string, content: string | Uint8Array): void {
   const full = resolve(DIST_DIR, relPath);
@@ -401,12 +415,14 @@ async function main() {
 
   writeOut("index.md", readmeMd);
   writeOut("llms.txt", readmeMd);
+  // The manifesto is one page, so the full-text file and the index carry the same document.
+  writeOut("llms-full.txt", readmeMd);
   writeOut(
     "404.md",
-    `# 404 — Nothing here\n\n- [Nulla](${SITE_ORIGIN}/)\n- [llms.txt](${SITE_ORIGIN}/llms.txt)\n`,
+    `# 404 — Nothing here\n\n- [Nulla](${SITE_ORIGIN}/)\n- [llms.txt](${SITE_ORIGIN}/llms.txt)\n- [llms-full.txt](${SITE_ORIGIN}/llms-full.txt)\n`,
   );
+  writeOut(`${INDEXNOW_KEY}.txt`, INDEXNOW_KEY);
 
-  writeOut("favicon.svg", `${FAVICON_SVG}\n`);
   writeOut(
     "favicon.ico",
     buildFaviconIco([
@@ -414,29 +430,8 @@ async function main() {
       { size: 32, png: icon32Png },
     ]),
   );
-  writeOut("favicon-32x32.png", icon32Png);
   writeOut("apple-touch-icon.png", appleTouchPng);
   writeOut("og.png", buildOgPng());
-  writeOut(
-    "manifest.webmanifest",
-    `${JSON.stringify(
-      {
-        name: "Nulla",
-        short_name: "Nulla",
-        description: DESCRIPTION,
-        start_url: "/",
-        display: "standalone",
-        background_color: "#121310",
-        theme_color: "#121310",
-        icons: [
-          { src: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
-          { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
-        ],
-      },
-      null,
-      2,
-    )}\n`,
-  );
   writeOut(
     "robots.txt",
     [
@@ -456,10 +451,11 @@ async function main() {
       "",
     ].join("\n"),
   );
-  const lastmod = new Date().toISOString().slice(0, 10);
+  const lastmod = contentLastmod();
+  const lastmodXml = lastmod ? `<lastmod>${lastmod}</lastmod>` : "";
   writeOut(
     "sitemap.xml",
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE_ORIGIN}/</loc><lastmod>${lastmod}</lastmod></url>\n</urlset>\n`,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE_ORIGIN}/</loc>${lastmodXml}</url>\n</urlset>\n`,
   );
 
   const jsBytes = Buffer.byteLength(inlineJs);

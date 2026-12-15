@@ -1,0 +1,160 @@
+{
+  "schemaVersion": "2.0",
+  "project": "nulla-site",
+  "status": "draft",
+  "deviceProfiles": {
+    "desktop": {
+      "name": "MacBook Pro M1 Max, Chrome",
+      "tier": "full",
+      "realDeviceId": "macbookpro18-2-m1-max"
+    },
+    "reduced-phone": {
+      "name": "Reduced-tier phone, throttled Chrome",
+      "tier": "reduced",
+      "throttling": {
+        "cpuSlowdownMultiplier": 4,
+        "network": {
+          "latencyMs": 150,
+          "downloadKbps": 1600,
+          "uploadKbps": 750
+        }
+      }
+    }
+  },
+  "routes": {
+    "/": {
+      "desktop": {
+        "cold": {
+          "content": {
+            "mainContentVisible": {
+              "limit": 300,
+              "unit": "ms"
+            },
+            "firstInteractionResponse": {
+              "limit": 50,
+              "unit": "ms"
+            },
+            "layoutShift": {
+              "limit": 0.01,
+              "unit": "score"
+            },
+            "compressedJavaScript": {
+              "limit": 640,
+              "unit": "bytes"
+            },
+            "compressedTransfer": {
+              "limit": 8192,
+              "unit": "bytes"
+            },
+            "javaScriptExecution": {
+              "limit": 5,
+              "unit": "ms"
+            },
+            "requests": {
+              "limit": 1,
+              "unit": "count"
+            }
+          }
+        },
+        "warm": {
+          "content": {
+            "mainContentVisible": {
+              "limit": 200,
+              "unit": "ms"
+            },
+            "firstInteractionResponse": {
+              "limit": 50,
+              "unit": "ms"
+            },
+            "layoutShift": {
+              "limit": 0.01,
+              "unit": "score"
+            },
+            "compressedJavaScript": {
+              "limit": 640,
+              "unit": "bytes"
+            },
+            "compressedTransfer": {
+              "limit": 512,
+              "unit": "bytes"
+            },
+            "javaScriptExecution": {
+              "limit": 5,
+              "unit": "ms"
+            },
+            "requests": {
+              "limit": 1,
+              "unit": "count"
+            }
+          }
+        }
+      },
+      "reduced-phone": {
+        "cold": {
+          "content": {
+            "mainContentVisible": {
+              "limit": 800,
+              "unit": "ms"
+            },
+            "firstInteractionResponse": {
+              "limit": 100,
+              "unit": "ms"
+            },
+            "layoutShift": {
+              "limit": 0.01,
+              "unit": "score"
+            },
+            "compressedJavaScript": {
+              "limit": 640,
+              "unit": "bytes"
+            },
+            "compressedTransfer": {
+              "limit": 8192,
+              "unit": "bytes"
+            },
+            "javaScriptExecution": {
+              "limit": 16,
+              "unit": "ms"
+            },
+            "requests": {
+              "limit": 1,
+              "unit": "count"
+            }
+          }
+        },
+        "warm": {
+          "content": {
+            "mainContentVisible": {
+              "limit": 800,
+              "unit": "ms"
+            },
+            "firstInteractionResponse": {
+              "limit": 100,
+              "unit": "ms"
+            },
+            "layoutShift": {
+              "limit": 0.01,
+              "unit": "score"
+            },
+            "compressedJavaScript": {
+              "limit": 640,
+              "unit": "bytes"
+            },
+            "compressedTransfer": {
+              "limit": 512,
+              "unit": "bytes"
+            },
+            "javaScriptExecution": {
+              "limit": 16,
+              "unit": "ms"
+            },
+            "requests": {
+              "limit": 1,
+              "unit": "count"
+            }
+          }
+        }
+      }
+    }
+  }
+}
