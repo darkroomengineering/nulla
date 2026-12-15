@@ -1,0 +1,512 @@
+{
+  "schemaVersion": "2.0",
+  "project": "nulla-site",
+  "nullaRevision": "8f9182cf2e78fa3c0d079a39ff367b17c682130c",
+  "builds": {
+    "live": {
+      "revision": "live-snapshot",
+      "url": "https://nulla.run/"
+    },
+    "local": {
+      "revision": "19ef4ff",
+      "url": "http://127.0.0.1:4173/",
+      "uncommittedChanges": true
+    }
+  },
+  "profiles": {
+    "desktop": {
+      "measuredAt": "2026-12-15T16:48:15.729Z",
+      "warmedUp": true,
+      "device": {
+        "floor": "MacBook Pro M1 Max, Chrome",
+        "model": "macbookpro18-2-m1-max",
+        "kind": "physical"
+      },
+      "rawLog": {
+        "path": ".nulla/evidence/bench-raw-2026-12-15T16-48-15-728Z.jsonl",
+        "sha256": "5ff1e72606a717fd795322ec43b7f6a233c6738e5736657fc11e5375403270ec"
+      },
+      "routes": {
+        "/": {
+          "cold": {
+            "live": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 268,
+                  "min": 248,
+                  "max": 292,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    248,
+                    292
+                  ]
+                },
+                "firstInteractionResponse": {
+                  "median": 0.6,
+                  "min": 0.3,
+                  "max": 64,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.3,
+                    64
+                  ]
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedTransfer": {
+                  "median": 5689,
+                  "min": 5689,
+                  "max": 5690,
+                  "runs": 5,
+                  "unit": "bytes",
+                  "ci95": [
+                    5689,
+                    5690
+                  ]
+                },
+                "compressedJavaScript": {
+                  "value": 482,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "median": 0.79,
+                  "min": 0.64,
+                  "max": 2.39,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.64,
+                    2.39
+                  ]
+                },
+                "requests": {
+                  "value": 1,
+                  "unit": "count"
+                }
+              }
+            },
+            "local": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 192,
+                  "min": 160,
+                  "max": 212,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    160,
+                    212
+                  ]
+                },
+                "firstInteractionResponse": {
+                  "median": 0.3,
+                  "min": 0.2,
+                  "max": 0.6,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.2,
+                    0.6
+                  ]
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedTransfer": {
+                  "value": 5260,
+                  "unit": "bytes"
+                },
+                "compressedJavaScript": {
+                  "value": 487,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "median": 0.74,
+                  "min": 0.64,
+                  "max": 0.88,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.64,
+                    0.88
+                  ]
+                },
+                "requests": {
+                  "value": 1,
+                  "unit": "count"
+                }
+              }
+            }
+          },
+          "warm": {
+            "live": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 148,
+                  "min": 140,
+                  "max": 168,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    140,
+                    168
+                  ]
+                },
+                "firstInteractionResponse": {
+                  "median": 0.6,
+                  "min": 0.4,
+                  "max": 1.2,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.4,
+                    1.2
+                  ]
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedTransfer": {
+                  "median": 109,
+                  "min": 86,
+                  "max": 110,
+                  "runs": 5,
+                  "unit": "bytes",
+                  "ci95": [
+                    86,
+                    110
+                  ]
+                },
+                "compressedJavaScript": {
+                  "value": 482,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "median": 0.95,
+                  "min": 0.86,
+                  "max": 1.22,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.86,
+                    1.22
+                  ]
+                },
+                "requests": {
+                  "value": 1,
+                  "unit": "count"
+                }
+              }
+            },
+            "local": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 72,
+                  "min": 52,
+                  "max": 100,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    52,
+                    100
+                  ]
+                },
+                "firstInteractionResponse": {
+                  "median": 0.7,
+                  "min": 0.3,
+                  "max": 1.1,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.3,
+                    1.1
+                  ]
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedTransfer": {
+                  "value": 182,
+                  "unit": "bytes"
+                },
+                "compressedJavaScript": {
+                  "value": 487,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "median": 0.7,
+                  "min": 0.64,
+                  "max": 0.83,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.64,
+                    0.83
+                  ]
+                },
+                "requests": {
+                  "value": 1,
+                  "unit": "count"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "reduced-phone": {
+      "measuredAt": "2026-12-15T16:48:15.729Z",
+      "warmedUp": true,
+      "device": {
+        "floor": "Reduced-tier phone, throttled Chrome",
+        "model": "throttled-chromium-4x",
+        "kind": "throttled"
+      },
+      "rawLog": {
+        "path": ".nulla/evidence/bench-raw-2026-12-15T16-48-15-728Z.jsonl",
+        "sha256": "5ff1e72606a717fd795322ec43b7f6a233c6738e5736657fc11e5375403270ec"
+      },
+      "routes": {
+        "/": {
+          "cold": {
+            "live": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 556,
+                  "min": 496,
+                  "max": 604,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    496,
+                    604
+                  ]
+                },
+                "firstInteractionResponse": {
+                  "median": 1.8,
+                  "min": 0.5,
+                  "max": 2.5,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.5,
+                    2.5
+                  ]
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedTransfer": {
+                  "median": 5689,
+                  "min": 5688,
+                  "max": 5690,
+                  "runs": 5,
+                  "unit": "bytes",
+                  "ci95": [
+                    5688,
+                    5690
+                  ]
+                },
+                "compressedJavaScript": {
+                  "value": 482,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "median": 3.25,
+                  "min": 0.72,
+                  "max": 4.26,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.72,
+                    4.26
+                  ]
+                },
+                "requests": {
+                  "value": 1,
+                  "unit": "count"
+                }
+              }
+            },
+            "local": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 360,
+                  "min": 352,
+                  "max": 408,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    352,
+                    408
+                  ]
+                },
+                "firstInteractionResponse": {
+                  "median": 0.5,
+                  "min": 0.3,
+                  "max": 0.9,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.3,
+                    0.9
+                  ]
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedTransfer": {
+                  "value": 5260,
+                  "unit": "bytes"
+                },
+                "compressedJavaScript": {
+                  "value": 487,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "median": 1.85,
+                  "min": 0.67,
+                  "max": 5.08,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.67,
+                    5.08
+                  ]
+                },
+                "requests": {
+                  "value": 1,
+                  "unit": "count"
+                }
+              }
+            }
+          },
+          "warm": {
+            "live": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 356,
+                  "min": 244,
+                  "max": 428,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    244,
+                    428
+                  ]
+                },
+                "firstInteractionResponse": {
+                  "median": 0.9,
+                  "min": 0.3,
+                  "max": 2.1,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.3,
+                    2.1
+                  ]
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedTransfer": {
+                  "median": 118,
+                  "min": 95,
+                  "max": 118,
+                  "runs": 5,
+                  "unit": "bytes",
+                  "ci95": [
+                    95,
+                    118
+                  ]
+                },
+                "compressedJavaScript": {
+                  "value": 482,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "median": 2.25,
+                  "min": 0.64,
+                  "max": 3.54,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.64,
+                    3.54
+                  ]
+                },
+                "requests": {
+                  "value": 1,
+                  "unit": "count"
+                }
+              }
+            },
+            "local": {
+              "content": {
+                "mainContentVisible": {
+                  "median": 336,
+                  "min": 312,
+                  "max": 384,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    312,
+                    384
+                  ]
+                },
+                "firstInteractionResponse": {
+                  "median": 1,
+                  "min": 0.2,
+                  "max": 2.1,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.2,
+                    2.1
+                  ]
+                },
+                "layoutShift": {
+                  "value": 0,
+                  "unit": "score"
+                },
+                "compressedTransfer": {
+                  "value": 182,
+                  "unit": "bytes"
+                },
+                "compressedJavaScript": {
+                  "value": 487,
+                  "unit": "bytes"
+                },
+                "javaScriptExecution": {
+                  "median": 2.36,
+                  "min": 0.64,
+                  "max": 8.02,
+                  "runs": 5,
+                  "unit": "ms",
+                  "ci95": [
+                    0.64,
+                    8.02
+                  ]
+                },
+                "requests": {
+                  "value": 1,
+                  "unit": "count"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
