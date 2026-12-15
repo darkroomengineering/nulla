@@ -1,7 +1,9 @@
 {
   "schemaVersion": "2.0",
   "project": "nulla-site",
-  "status": "draft",
+  "status": "approved",
+  "approvedBy": "arzafran",
+  "approvedAt": "2026-12-15T17:07:13Z",
   "deviceProfiles": {
     "desktop": {
       "name": "MacBook Pro M1 Max, Chrome",
