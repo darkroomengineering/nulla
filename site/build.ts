@@ -293,13 +293,13 @@ function buildHomeHtml(
 
     <section class="essay column" aria-labelledby="manifesto">
       <h2 id="manifesto" tabindex="-1">Code is cheap to write.<br>Expensive to run.</h2>
-      <p>You can feel the cost in the warmth of a phone. In the pause between a touch and its answer. In the last hour of a battery.</p>
-      <p>For years, we built tools to save ourselves the trouble of writing software. Some of that trouble found its way into the hands of everyone who used it.</p>
-      <p>Now an agent can write in seconds what once took us days. The machine in your hand still has to run it.</p>
-      <p>Nulla is how we build software at Darkroom Engineering.</p>
-      <p>We begin with what the platform already knows how to do. We finish what we can before the software reaches you. We build for the particular qualities of each device.</p>
-      <p>A website, an app, a television, a server. Each has its own nature.</p>
-      <p><em>Every instruction should earn its place.</em></p>
+      <p>You can feel the cost<br>in the warmth of a phone.<br>In the pause between a touch<br>and its answer.<br>In the last hour of a battery.</p>
+      <p>For years, we built tools<br>to save ourselves the trouble<br>of writing software.<br>Some of that trouble<br>found its way into the hands<br>of everyone who used it.</p>
+      <p>Now an agent<br>can write in seconds<br>what once took us days.<br>The machine in your hand<br>still has to run it.</p>
+      <p>Nulla is how we build software<br>at Darkroom Engineering.</p>
+      <p>We begin with what the platform<br>already knows how to do.<br>We finish what we can<br>before the software reaches you.<br>We build for the particular<br>qualities of each device.</p>
+      <p>A website, an app,<br>a television, a server.<br>Each has its own nature.</p>
+      <p><em>Every instruction<br>should earn its place.</em></p>
     </section>
 
     <section class="lines column" aria-labelledby="seven-lines">
