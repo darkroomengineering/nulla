@@ -24,7 +24,7 @@
       }
     },
     {
-      "src": "^/(.*\\.md|llms\\.txt)$",
+      "src": "^/(.*\\.md|llms(-full)?\\.txt)$",
       "headers": {
         "Content-Type": "text/markdown; charset=utf-8",
         "Vary": "Accept",

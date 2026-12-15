@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -91,26 +91,45 @@ assert(notFound.includes('content="noindex, nofollow"'), "404.html missing noind
 assert(!notFound.includes('rel="canonical"'), "404.html must not declare a canonical URL");
 assert(!/property="og:|name="twitter:/i.test(notFound), "404.html must omit homepage social metadata");
 
-// 4. Discovery files & icon/OG binary geometry
-for (const file of [
-  "index.md",
-  "llms.txt",
+// 4. Discovery files & icon/OG binary geometry. The list is exact: every output is linked from a
+// page or fetched by a client convention (/favicon.ico, /apple-touch-icon.png, the IndexNow key).
+const indexNowKeys = readdirSync(DIST).filter((file) => /^[0-9a-f]{32}\.txt$/.test(file));
+assert(indexNowKeys.length === 1, `dist must hold exactly 1 IndexNow key file (found ${indexNowKeys.length})`);
+const indexNowKey = indexNowKeys[0] ?? "";
+assert(
+  readFileSync(resolve(DIST, indexNowKey), "utf8") === indexNowKey.slice(0, 32),
+  "IndexNow key file must contain its own key",
+);
+const expectedFiles = [
+  "404.html",
   "404.md",
+  "apple-touch-icon.png",
+  "favicon.ico",
+  "index.html",
+  "index.md",
+  "llms-full.txt",
+  "llms.txt",
+  "og.png",
   "robots.txt",
   "sitemap.xml",
-  "favicon.svg",
-  "favicon.ico",
-  "favicon-32x32.png",
-  "apple-touch-icon.png",
-  "og.png",
-  "manifest.webmanifest",
-]) {
-  assert(existsSync(resolve(DIST, file)), `Missing ${file}`);
-}
+  indexNowKey,
+].sort();
+const builtFiles = readdirSync(DIST).sort();
+assert(
+  builtFiles.join() === expectedFiles.join(),
+  `dist must hold exactly the published files\n  expected: ${expectedFiles.join(", ")}\n  built:    ${builtFiles.join(", ")}`,
+);
 
 const readmeMd = readFileSync(README_PATH, "utf8");
-assert(readFileSync(resolve(DIST, "index.md"), "utf8") === readmeMd, "index.md must match README.md verbatim");
-assert(readFileSync(resolve(DIST, "llms.txt"), "utf8") === readmeMd, "llms.txt must match README.md verbatim");
+for (const file of ["index.md", "llms.txt", "llms-full.txt"]) {
+  assert(readFileSync(resolve(DIST, file), "utf8") === readmeMd, `${file} must match README.md verbatim`);
+}
+assert(
+  /^\s*<url><loc>[^<]+<\/loc>(<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>)?<\/url>$/m.test(
+    readFileSync(resolve(DIST, "sitemap.xml"), "utf8"),
+  ),
+  "sitemap.xml must list the home page with an optional date-only lastmod",
+);
 
 function assertPngDimensions(file: string, expectedW: number, expectedH: number): void {
   const bytes = readFileSync(resolve(DIST, file));
@@ -128,7 +147,6 @@ function assertPngDimensions(file: string, expectedW: number, expectedH: number)
 }
 
 assertPngDimensions("og.png", 1200, 630);
-assertPngDimensions("favicon-32x32.png", 32, 32);
 assertPngDimensions("apple-touch-icon.png", 180, 180);
 
 const icoBytes = readFileSync(resolve(DIST, "favicon.ico"));
