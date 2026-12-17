@@ -14,7 +14,7 @@ const DARKROOM_URL = "https://darkroom.engineering";
 
 const TITLE = "Nulla — The weight of code";
 const DESCRIPTION =
-  "Code is cheap to write. Expensive to run. Nulla is how Darkroom Engineering builds software that earns its cycles.";
+  "Code is cheap to write. Expensive to run. Nulla is how Darkroom Engineering builds software directly for the machine it runs on.";
 const OG_IMAGE_ALT = "Two ivory semicircles, slightly displaced against a dark background.";
 // IndexNow keys are public by design: search engines fetch /<key>.txt to confirm site ownership.
 const INDEXNOW_KEY = "50e395f735686bc2aa247147d8476186";
@@ -32,7 +32,7 @@ const AXIOMS: readonly string[] = [
   "Native apps ship without webview wrappers or cross-platform UI runtimes.",
   "Every claim about speed, accessibility or visual parity comes with a measurement.",
   "Websites meet WCAG 2.2 AA. Native apps meet their platform\u2019s accessibility guidelines.",
-  "Code never detects or makes exceptions for a test. Secrets never leak.",
+  "Code never detects or special-cases a test. Secrets never leak.",
   "The client\u2019s code belongs to the client.",
   "When we take over a product, we preserve exactly how it looks and behaves while rebuilding everything underneath.",
 ];
@@ -294,13 +294,12 @@ function buildHomeHtml(
 
     <section class="essay column" aria-labelledby="manifesto">
       <h2 id="manifesto" tabindex="-1">Code is cheap to write.<br>Expensive to run.</h2>
-      <p>You can feel the cost<br>in the warmth of a phone.<br>In the pause between a touch<br>and its answer.<br>In the last hour of a battery.</p>
-      <p>For years, we built tools<br>to save ourselves the trouble<br>of writing software.<br>Some of that trouble<br>found its way into the hands<br>of everyone who used it.</p>
+      <p>You can feel the cost<br>in the warmth of a phone,<br>the pause between a touch<br>and its answer,<br>and the last hour of a battery.</p>
+      <p>For years, we built tools<br>to save ourselves the trouble<br>of writing software.<br>We passed that trouble<br>to everyone who used it.</p>
       <p>Now an agent<br>can write in seconds<br>what once took us days.<br>The machine in your hand<br>still has to run it.</p>
       <p>Nulla is how we build software<br>at Darkroom Engineering.</p>
-      <p>We begin with what the platform<br>already knows how to do.<br>We finish what we can<br>before the software reaches you.<br>We build for the particular<br>qualities of each device.</p>
-      <p>A website, an app,<br>a television, a server.<br>Each has its own nature.</p>
-      <p><em>Every instruction<br>should earn its place.</em></p>
+      <p>We start with what the platform<br>already ships.<br>Work we can finish ahead of time<br>never runs on your device.</p>
+      <p>A website, an app,<br>a television, and a server<br>do not work the same way,<br>so we build each one separately.</p>
     </section>
 
     <section class="lines column" aria-labelledby="seven-lines">
@@ -312,7 +311,7 @@ function buildHomeHtml(
   <footer class="colophon column">
     <div class="mark" aria-hidden="true"></div>
     <p>Nulla is a work of <a href="${DARKROOM_URL}">Darkroom Engineering</a>.</p>
-    <p class="specs">This page uses no frameworks. Only web standards.<br>One request. ${transferGzipLabel} compressed.</p>
+    <p class="specs">This page uses web standards and no frameworks.<br>One request. ${transferGzipLabel} compressed.</p>
     <nav aria-label="Resources">
       <a href="${REPO_URL}">Source</a>
       <a href="/index.md">Markdown</a>
