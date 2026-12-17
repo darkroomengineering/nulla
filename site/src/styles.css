@@ -48,12 +48,6 @@ p, li {
   overflow-wrap: break-word;
 }
 
-em {
-  font-family: var(--mono);
-  font-size: .9em;
-  font-style: normal;
-}
-
 ::selection {
   background: var(--paper);
   color: var(--ground);
@@ -249,10 +243,6 @@ footer a,
 
 .essay p + p {
   margin-block-start: clamp(1.5rem, 2.23vw, 2rem);
-}
-
-.essay p:last-child {
-  margin-block-start: clamp(2.5rem, 4.45vw, 4rem);
 }
 
 .lines {
