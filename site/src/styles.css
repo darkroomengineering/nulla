@@ -5,7 +5,6 @@
   --paper: #f3efe5;
   --ash: #ada99f;
   --ember: #e4a37a;
-  --rule: #363732;
 
   /* Replica ships only when the build has the font secrets (site/fonts.ts). */
   --sans: "Replica", "Helvetica Neue", Arial, system-ui, sans-serif;
@@ -130,7 +129,6 @@ footer a,
 .wordmark {
   justify-self: start;
   font-size: clamp(1.3125rem, 1rem + .56vw, 1.5rem);
-  font-weight: 500;
   letter-spacing: -.065em;
   line-height: 1;
 }

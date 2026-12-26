@@ -3,8 +3,8 @@
 // `bun site/fonts.ts <dir with ReplicaLL-Regular.otf and ReplicaMonoLL-Regular.otf>` subsets both
 // to the characters the built pages use and prints the three values to store as build secrets.
 // The build inlines them from env; without them it ships the system fallback fonts.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdirSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 
 const FACES = [
   { family: "Replica", env: "NULLA_FONT_SANS", source: "ReplicaLL-Regular.otf" },
@@ -62,6 +62,7 @@ if (import.meta.main) {
   const chars = [...used].sort().join("");
   for (const face of FACES) {
     const out = resolve(import.meta.dir, "..", ".fonts", `${face.env}.woff2`);
+    mkdirSync(dirname(out), { recursive: true });
     // fonttools pinned to the version Darkroom's site build uses.
     const run = Bun.spawnSync([
       "uvx", "--from", "fonttools==4.69.1", "--with", "brotli", "pyftsubset", resolve(sourceDir, face.source),

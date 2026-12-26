@@ -55,22 +55,13 @@ function writeOut(relPath: string, content: string | Uint8Array): void {
   writeFileSync(full, content);
 }
 
-function crc32(bytes: Uint8Array): number {
-  let c = 0xffffffff;
-  for (const b of bytes) {
-    c ^= b;
-    for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
-  }
-  return (c ^ 0xffffffff) >>> 0;
-}
-
 function pngChunk(type: string, data: Uint8Array): Uint8Array {
   const out = new Uint8Array(12 + data.length);
   const view = new DataView(out.buffer);
   view.setUint32(0, data.length, false);
   out.set(new TextEncoder().encode(type), 4);
   out.set(data, 8);
-  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)), false);
+  view.setUint32(8 + data.length, Bun.hash.crc32(out.subarray(4, 8 + data.length)), false);
   return out;
 }
 
@@ -180,9 +171,16 @@ function buildFaviconIco(frames: readonly { size: number; png: Uint8Array }[]): 
   return out;
 }
 
+const OG_MARK_LEFT_X = 595.5;
+const OG_MARK_LEFT_Y = 297;
+const OG_MARK_RIGHT_X = 604.5;
+const OG_MARK_RIGHT_Y = 333;
+const OG_MARK_R = 144;
+const OG_MARK_R_SQ = OG_MARK_R * OG_MARK_R;
+
 function insideMark(x: number, y: number): boolean {
-  const left = x <= 595.5 && (x - 595.5) ** 2 + (y - 297) ** 2 <= 144 ** 2;
-  const right = x >= 604.5 && (x - 604.5) ** 2 + (y - 333) ** 2 <= 144 ** 2;
+  const left = x <= OG_MARK_LEFT_X && (x - OG_MARK_LEFT_X) ** 2 + (y - OG_MARK_LEFT_Y) ** 2 <= OG_MARK_R_SQ;
+  const right = x >= OG_MARK_RIGHT_X && (x - OG_MARK_RIGHT_X) ** 2 + (y - OG_MARK_RIGHT_Y) ** 2 <= OG_MARK_R_SQ;
   return left || right;
 }
 
@@ -192,25 +190,44 @@ function buildOgPng(): Uint8Array {
   const stride = 1 + w * 4;
   const raw = new Uint8Array(h * stride);
 
+  const bgRow = new Uint8Array(stride);
+  bgRow[0] = 0;
+  for (let x = 0; x < w; x++) {
+    const off = 1 + x * 4;
+    bgRow[off] = 18;
+    bgRow[off + 1] = 19;
+    bgRow[off + 2] = 16;
+    bgRow[off + 3] = 255;
+  }
   for (let y = 0; y < h; y++) {
+    raw.set(bgRow, y * stride);
+  }
+
+  const x0 = Math.floor(OG_MARK_LEFT_X - OG_MARK_R);
+  const x1 = Math.ceil(OG_MARK_RIGHT_X + OG_MARK_R);
+  const y0 = Math.floor(OG_MARK_LEFT_Y - OG_MARK_R);
+  const y1 = Math.ceil(OG_MARK_RIGHT_Y + OG_MARK_R);
+
+  for (let y = y0; y < y1; y++) {
     const row = y * stride;
-    raw[row] = 0;
-    for (let x = 0; x < w; x++) {
+    for (let x = x0; x < x1; x++) {
       let covered = 0;
       for (let sy = 0; sy < 4; sy++) {
+        const py = y + (sy + 0.5) / 4;
         for (let sx = 0; sx < 4; sx++) {
-          if (insideMark(x + (sx + 0.5) / 4, y + (sy + 0.5) / 4)) {
+          if (insideMark(x + (sx + 0.5) / 4, py)) {
             covered++;
           }
         }
       }
 
-      const a = covered / 16;
-      const off = row + 1 + x * 4;
-      raw[off] = Math.round(18 + (243 - 18) * a);
-      raw[off + 1] = Math.round(19 + (239 - 19) * a);
-      raw[off + 2] = Math.round(16 + (229 - 16) * a);
-      raw[off + 3] = 255;
+      if (covered > 0) {
+        const a = covered / 16;
+        const off = row + 1 + x * 4;
+        raw[off] = Math.round(18 + (243 - 18) * a);
+        raw[off + 1] = Math.round(19 + (239 - 19) * a);
+        raw[off + 2] = Math.round(16 + (229 - 16) * a);
+      }
     }
   }
 
@@ -398,11 +415,13 @@ async function main() {
 
   let transferGzipLabel = "0.0 KB";
   let finalHtml = "";
+  let finalGzipBytes = 0;
   let stabilized = false;
 
   for (let i = 0; i < 5; i++) {
     finalHtml = buildHomeHtml(css, iconPngHref, iconSvgHref, transferGzipLabel, inlineJs);
-    const nextLabel = `${(gzipSync(finalHtml).byteLength / 1000).toFixed(1)} KB`;
+    finalGzipBytes = gzipSync(finalHtml).byteLength;
+    const nextLabel = `${(finalGzipBytes / 1000).toFixed(1)} KB`;
     if (nextLabel === transferGzipLabel) {
       stabilized = true;
       break;
@@ -415,7 +434,6 @@ async function main() {
   }
 
   const rawBytes = Buffer.byteLength(finalHtml);
-  const finalGzipBytes = gzipSync(finalHtml).byteLength;
 
   writeOut("index.html", finalHtml);
   writeOut("404.html", build404Html(css, iconPngHref, iconSvgHref));
