@@ -6,7 +6,7 @@ import { gzipSync } from "node:zlib";
 const DIST = resolve(import.meta.dir, "dist");
 const README_PATH = resolve(import.meta.dir, "..", "README.md");
 
-function assert(cond: boolean, msg: string): void {
+function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
@@ -14,31 +14,64 @@ function countTag(markup: string, tag: string): number {
   return (markup.match(new RegExp(`<${tag}\\b`, "gi")) ?? []).length;
 }
 
-const html = readFileSync(resolve(DIST, "index.html"), "utf8");
+// 1. Both pages are self-contained. Only the homepage runs JavaScript.
+function checkPage(file: "index.html" | "404.html") {
+  const markup = readFileSync(resolve(DIST, file), "utf8");
+  const icons = new Set<string>();
+  let scripts = 0;
+  let inlineJs = "";
+  let css = "";
+  new HTMLRewriter()
+    .on("[src], [srcset], [poster], object[data], image, use", {
+      element(el) {
+        throw new Error(`${file} must not load resources via <${el.tagName}>`);
+      },
+    })
+    .on("link", {
+      element(el) {
+        const rel = el.getAttribute("rel")?.toLowerCase();
+        if (file === "index.html" && (rel === "canonical" || rel === "alternate")) return;
+        const href = el.getAttribute("href") ?? "";
+        const icon = /^data:image\/(png;base64|svg\+xml),./i.exec(href);
+        assert(rel === "icon" && icon, `${file} has an unexpected or external link: ${rel}`);
+        icons.add(icon[1].toLowerCase());
+      },
+    })
+    .on("style", {
+      text(chunk) {
+        css += chunk.text;
+      },
+    })
+    .on("[style]", {
+      element(el) {
+        css += ";" + el.getAttribute("style");
+      },
+    })
+    .on('script:not([type="application/ld+json"])', {
+      element(el) {
+        assert(!el.hasAttribute("type") || el.getAttribute("type") === "module", `${file} has an unexpected script type`);
+        scripts++;
+      },
+      text(chunk) {
+        inlineJs += chunk.text;
+      },
+    })
+    .transform(markup);
+  assert(!/@import\b|url\((?!\s*["']?data:)/i.test(css), `${file} must inline CSS resources`);
+  assert(icons.has("png;base64") && icons.has("svg+xml"), `${file} must inline both PNG and SVG favicons`);
+  if (file === "index.html") {
+    assert(scripts === 1 && inlineJs.trim(), "index.html must contain exactly one nonempty inline script");
+  }
+  return { markup, inlineJs };
+}
+
+const { markup: html, inlineJs } = checkPage("index.html");
 const gzipBytes = gzipSync(html).byteLength;
 const expectedGzipLabel = `${(gzipBytes / 1000).toFixed(1)} KB`;
 
-// 1. Micro inline JS only (zero external scripts), strict single request, ultra-lean total document
-assert(!/<script\b[^>]*\bsrc=/i.test(html), "index.html must not load external scripts");
-const execScripts = [...html.matchAll(/<script\b(?![^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/gi)];
-assert(execScripts.length <= 1, `index.html may contain at most 1 inline script (found ${execScripts.length})`);
-const inlineJsBytes = execScripts.reduce((acc, m) => acc + Buffer.byteLength(m[1] ?? ""), 0);
+const inlineJsBytes = Buffer.byteLength(inlineJs);
 assert(inlineJsBytes <= 768, `index.html inline JS (${inlineJsBytes} B) exceeds 768 B budget`);
 assert(!html.includes("no frameworks or JavaScript"), "index.html must not claim zero JavaScript when shipping inline JS");
-assert(!/<link\b[^>]*rel="stylesheet"/i.test(html), "index.html should stay a single-request self-contained document");
-assert(!/<link\b[^>]*rel="manifest"/i.test(html), "index.html must omit external manifest link to remain 1 request");
-assert(
-  !/<link\b[^>]*rel="(?:preload|prefetch|preconnect)"/i.test(html),
-  "index.html must not preload, prefetch, or preconnect external resources",
-);
-assert(
-  /<link\b[^>]*rel="icon"[^>]*href="data:image\/png;base64,/i.test(html),
-  "index.html PNG favicon fallback must be an inline data:image/png;base64 URI",
-);
-assert(
-  /<link\b[^>]*rel="icon"[^>]*href="data:image\/svg\+xml,/i.test(html),
-  "index.html SVG favicon must be an inline data:image/svg+xml URI",
-);
 assert(gzipBytes <= 16384, `index.html gzip (${gzipBytes} B) exceeds 16,384 B ceiling`);
 assert(html.includes('rel="canonical"'), "index.html missing canonical URL");
 assert(
@@ -61,39 +94,25 @@ const ldTypes = new Set((ldJson["@graph"] ?? []).map((node) => node["@type"]));
 assert(ldTypes.has("Organization") && ldTypes.has("WebSite"), "JSON-LD must include Organization and WebSite");
 
 // 2. Semantic document structure
-assert(countTag(html, "h1") === 1, `index.html must have exactly 1 <h1> (found ${countTag(html, "h1")})`);
-assert(countTag(html, "h2") === 2, `index.html must have exactly 2 <h2> (found ${countTag(html, "h2")})`);
-assert(countTag(html, "main") === 1, `index.html must have exactly 1 <main> (found ${countTag(html, "main")})`);
-assert(countTag(html, "footer") === 1, `index.html must have exactly 1 <footer> (found ${countTag(html, "footer")})`);
+for (const [tag, expected] of Object.entries({ h1: 1, h2: 2, main: 1, footer: 1 })) {
+  const count = countTag(html, tag);
+  assert(count === expected, `index.html must have exactly ${expected} <${tag}> (found ${count})`);
+}
 const axiomsMatch = /<ol\b[^>]*class="axioms"[^>]*>([\s\S]*?)<\/ol>/i.exec(html);
 assert(Boolean(axiomsMatch?.[1]), 'index.html missing <ol class="axioms">');
 const axiomCount = countTag(axiomsMatch?.[1] ?? "", "li");
 assert(axiomCount === 7, `<ol class="axioms"> must contain exactly 7 <li> items (found ${axiomCount})`);
 
 // 3. Real 404 (noindex, no canonical, no JSON-LD, no social metadata, strict 1 request)
-const notFound = readFileSync(resolve(DIST, "404.html"), "utf8");
+const { markup: notFound } = checkPage("404.html");
 assert(!/<script\b/i.test(notFound), "404.html must contain zero script tags (no JS, no JSON-LD)");
-assert(!/<link\b[^>]*rel="stylesheet"/i.test(notFound), "404.html must not link an external stylesheet");
-assert(!/<link\b[^>]*rel="manifest"/i.test(notFound), "404.html must omit external manifest link");
-assert(
-  !/<link\b[^>]*rel="(?:preload|prefetch|preconnect)"/i.test(notFound),
-  "404.html must not preload, prefetch, or preconnect external resources",
-);
-assert(
-  /<link\b[^>]*rel="icon"[^>]*href="data:image\/png;base64,/i.test(notFound),
-  "404.html PNG favicon fallback must be an inline data:image/png;base64 URI",
-);
-assert(
-  /<link\b[^>]*rel="icon"[^>]*href="data:image\/svg\+xml,/i.test(notFound),
-  "404.html SVG favicon must be an inline data:image/svg+xml URI",
-);
 assert(notFound.includes('content="noindex, nofollow"'), "404.html missing noindex, nofollow");
-assert(!notFound.includes('rel="canonical"'), "404.html must not declare a canonical URL");
 assert(!/property="og:|name="twitter:/i.test(notFound), "404.html must omit homepage social metadata");
 
 // 4. Discovery files & icon/OG binary geometry. The list is exact: every output is linked from a
 // page or fetched by a client convention (/favicon.ico, /apple-touch-icon.png, the IndexNow key).
-const indexNowKeys = readdirSync(DIST).filter((file) => /^[0-9a-f]{32}\.txt$/.test(file));
+const builtFiles = readdirSync(DIST).sort();
+const indexNowKeys = builtFiles.filter((file) => /^[0-9a-f]{32}\.txt$/.test(file));
 assert(indexNowKeys.length === 1, `dist must hold exactly 1 IndexNow key file (found ${indexNowKeys.length})`);
 const indexNowKey = indexNowKeys[0] ?? "";
 assert(
@@ -114,9 +133,8 @@ const expectedFiles = [
   "sitemap.xml",
   indexNowKey,
 ].sort();
-const builtFiles = readdirSync(DIST).sort();
 assert(
-  builtFiles.join() === expectedFiles.join(),
+  builtFiles.length === expectedFiles.length && builtFiles.every((file, i) => file === expectedFiles[i]),
   `dist must hold exactly the published files\n  expected: ${expectedFiles.join(", ")}\n  built:    ${builtFiles.join(", ")}`,
 );
 
@@ -124,25 +142,23 @@ const readmeMd = readFileSync(README_PATH, "utf8");
 for (const file of ["index.md", "llms.txt", "llms-full.txt"]) {
   assert(readFileSync(resolve(DIST, file), "utf8") === readmeMd, `${file} must match README.md verbatim`);
 }
-assert(
-  /^\s*<url><loc>[^<]+<\/loc>(<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>)?<\/url>$/m.test(
-    readFileSync(resolve(DIST, "sitemap.xml"), "utf8"),
-  ),
-  "sitemap.xml must list the home page with an optional date-only lastmod",
-);
+const home = (process.env.NULLA_SITE_ORIGIN || "https://nulla.run").replace(/\/+$/, "") + "/";
+const sitemap = readFileSync(resolve(DIST, "sitemap.xml"), "utf8");
+const entry = /<urlset\b[^>]*>\s*<url><loc>([^<]+)<\/loc>(?:<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>)?<\/url>\s*<\/urlset>\s*$/.exec(sitemap);
+assert(entry?.[1] === home, "sitemap.xml must list the home page with an optional date-only lastmod");
 
-function assertPngDimensions(file: string, expectedW: number, expectedH: number): void {
-  const bytes = readFileSync(resolve(DIST, file));
-  const pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  assert(bytes.byteLength >= 24, `${file} is truncated`);
-  for (let i = 0; i < pngSig.length; i++) {
-    assert(bytes[i] === pngSig[i], `${file} does not start with a valid PNG signature`);
-  }
+function assertPngDimensions(
+  file: string,
+  expectedW: number,
+  expectedH: number,
+  bytes = readFileSync(resolve(DIST, file)),
+): void {
+  assert(bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a", `${file} has an invalid PNG signature`);
+  assert(bytes.length >= 45 && bytes.subarray(-8, -4).toString("ascii") === "IEND", `${file} is truncated`);
   const ihdrType = bytes.subarray(12, 16).toString("ascii");
   assert(ihdrType === "IHDR", `${file} missing IHDR chunk (got ${ihdrType})`);
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const w = view.getUint32(16, false);
-  const h = view.getUint32(20, false);
+  const w = bytes.readUInt32BE(16);
+  const h = bytes.readUInt32BE(20);
   assert(w === expectedW && h === expectedH, `${file} dimensions must be ${expectedW}x${expectedH} (got ${w}x${h})`);
 }
 
@@ -150,16 +166,23 @@ assertPngDimensions("og.png", 1200, 630);
 assertPngDimensions("apple-touch-icon.png", 180, 180);
 
 const icoBytes = readFileSync(resolve(DIST, "favicon.ico"));
-assert(icoBytes.byteLength >= 22, "favicon.ico is truncated");
-const icoView = new DataView(icoBytes.buffer, icoBytes.byteOffset, icoBytes.byteLength);
+const directoryEnd = 6 + 2 * 16;
+assert(icoBytes.length >= directoryEnd, "favicon.ico is missing frame entries");
 assert(
-  icoView.getUint16(0, true) === 0 && icoView.getUint16(2, true) === 1 && icoView.getUint16(4, true) === 2,
+  icoBytes.readUInt16LE(0) === 0 && icoBytes.readUInt16LE(2) === 1 && icoBytes.readUInt16LE(4) === 2,
   "favicon.ico must have a valid 2-frame ICO header",
 );
+for (const [i, size] of [16, 32].entries()) {
+  const dir = 6 + i * 16;
+  const length = icoBytes.readUInt32LE(dir + 8);
+  const start = icoBytes.readUInt32LE(dir + 12);
+  assert(icoBytes[dir] === size && icoBytes[dir + 1] === size, `favicon.ico must list a ${size}px frame`);
+  assert(start >= directoryEnd && start + length <= icoBytes.length, `favicon.ico ${size}px frame is out of bounds`);
+  assertPngDimensions(`favicon.ico ${size}px frame`, size, size, icoBytes.subarray(start, start + length));
+}
 
-// 5. Trim-A boundary guard: zero operational playbook leakage
-const combined = html + notFound + readFileSync(resolve(DIST, "index.md"), "utf8");
-for (const forbidden of [
+// 5. Keep operational details out of every published file.
+const forbidden = [
   "profiles/",
   "evidence/",
   "blueprints/",
@@ -173,10 +196,13 @@ for (const forbidden of [
   "PlistBuddy",
   "occlusionState",
   "feTurbulence",
-]) {
-  assert(!combined.includes(forbidden), `Operational detail leaked into public build: ${forbidden}`);
+];
+for (const file of builtFiles) {
+  const bytes = readFileSync(resolve(DIST, file));
+  const leak = forbidden.find((term) => bytes.includes(term));
+  assert(!leak, `Operational detail leaked into ${file}: ${leak}`);
 }
 
 console.log(
-  `PASS site/verify.ts (${inlineJsBytes} B inline JS, 1 request, ${gzipBytes} B / ${expectedGzipLabel} gzip, Trim A verified)`,
+  `PASS site/verify.ts (${inlineJsBytes} B inline JS, ${gzipBytes} B / ${expectedGzipLabel} gzip, ${builtFiles.length} files checked)`,
 );
