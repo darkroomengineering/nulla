@@ -40,8 +40,11 @@ const AXIOMS: readonly string[] = [
 // The sitemap's lastmod is the commit date of the last change to published content, so the same
 // commit always builds the same bytes. Without git history the element is omitted, never guessed.
 function contentLastmod(): string | undefined {
-  for (const args of [["--", "README.md", "site"], []]) {
-    const out = Bun.spawnSync(["git", "log", "-1", "--format=%cs", ...args], { cwd: resolve(SITE_DIR, "..") });
+  const git = Bun.which("git");
+  if (git) {
+    const out = Bun.spawnSync([git, "log", "-1", "--format=%cs", "--", "README.md", "site"], {
+      cwd: resolve(SITE_DIR, ".."),
+    });
     const date = out.success ? out.stdout.toString().trim() : "";
     if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
   }
