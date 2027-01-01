@@ -30,11 +30,7 @@ html {
   text-size-adjust: 100%;
 }
 
-body {
-  margin: 0;
-}
-
-h1, h2, p {
+body, h1, h2, p {
   margin: 0;
 }
 
@@ -169,7 +165,6 @@ footer a,
   position: relative;
   inline-size: calc(var(--d) * 1.03125);
   block-size: calc(var(--d) * 1.125);
-  color: var(--paper);
 }
 
 .mark::before,
@@ -218,7 +213,6 @@ footer a,
     calc(100% - 2 * var(--gutter))
   );
   margin-inline: auto;
-  min-inline-size: 0;
 }
 
 .essay {
@@ -290,7 +284,8 @@ footer a,
   margin-block-end: clamp(2rem, 2.78vw, 2.5rem);
 }
 
-.colophon .mark::before {
+.colophon .mark::before,
+.not-found .mark::before {
   transform: translateY(6.25%);
 }
 
@@ -320,11 +315,6 @@ footer a,
 
 .not-found .mark::after {
   content: none;
-}
-
-.not-found .mark::before {
-  transform: translateY(6.25%);
-  animation: none;
 }
 
 .not-found .status {
@@ -381,10 +371,6 @@ footer a,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
   *, *::before, *::after {
     animation: none !important;
     transition: none !important;
