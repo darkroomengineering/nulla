@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { deflateSync, gzipSync } from "node:zlib";
 import { fontFaceCss, pageChars } from "./fonts.ts";
 
@@ -50,9 +50,7 @@ function contentLastmod(): string | undefined {
 }
 
 function writeOut(relPath: string, content: string | Uint8Array): void {
-  const full = resolve(DIST_DIR, relPath);
-  mkdirSync(dirname(full), { recursive: true });
-  writeFileSync(full, content);
+  writeFileSync(resolve(DIST_DIR, relPath), content);
 }
 
 function pngChunk(type: string, data: Uint8Array): Uint8Array {
@@ -80,13 +78,7 @@ function encodePng(w: number, h: number, raw: Uint8Array): Uint8Array {
     pngChunk("IDAT", deflateSync(raw, { level: 9 })),
     pngChunk("IEND", new Uint8Array(0)),
   ];
-  const out = new Uint8Array(parts.reduce((acc, p) => acc + p.length, 0));
-  let offset = 0;
-  for (const part of parts) {
-    out.set(part, offset);
-    offset += part.length;
-  }
-  return out;
+  return Buffer.concat(parts);
 }
 
 function insideRoundedTile(u: number, v: number, radius: number): boolean {
@@ -124,13 +116,8 @@ function buildIconPng(size: number, rounded: boolean): Uint8Array {
         }
       }
 
-      const off = row + 1 + x * 4;
-      if (tileHits === 0) {
-        raw[off] = 0;
-        raw[off + 1] = 0;
-        raw[off + 2] = 0;
-        raw[off + 3] = 0;
-      } else {
+      if (tileHits > 0) {
+        const off = row + 1 + x * 4;
         const f = markHits / tileHits;
         raw[off] = Math.round(18 + (243 - 18) * f);
         raw[off + 1] = Math.round(19 + (239 - 19) * f);
@@ -376,7 +363,6 @@ function build404Html(minifiedCss: string, iconPngHref: string, iconSvgHref: str
 }
 
 async function main() {
-  // Both Markdown endpoints publish the README verbatim.
   const readmeMd = readFileSync(resolve(SITE_DIR, "..", "README.md"), "utf8");
   const headings = readmeMd.match(/^#+ .+$/gm) ?? [];
   if (headings.join("\n") !== "# Nulla\n## Three principles\n## Seven lines") {
