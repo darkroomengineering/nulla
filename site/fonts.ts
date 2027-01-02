@@ -11,21 +11,17 @@ const FACES = [
   { family: "Replica Mono", env: "NULLA_FONT_MONO", source: "ReplicaMonoLL-Regular.otf" },
 ] as const;
 const CHARS_ENV = "NULLA_FONT_CHARS";
-// The transfer label's digits change with every edit, so every digit is always covered.
-const ALWAYS = "0123456789.";
+// Include every transfer-label digit and keep the space inside the environment value.
+const ALWAYS = "0123456789. ";
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-
-/** The characters a page renders: its text nodes, outside scripts and styles. */
+/** The characters rendered in the document body, including spaces between words. */
 export function pageChars(html: string): Set<string> {
   const text = html
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<(head|title|script|style)\b[\s\S]*?<\/\1>/gi, " ")
     .replace(/<[^>]+>/g, " ")
-    .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (_, ref: string) => {
-      if (ref[0] !== "#") return ENTITIES[ref.toLowerCase()] ?? "";
-      return String.fromCodePoint(ref[1] === "x" || ref[1] === "X" ? Number.parseInt(ref.slice(2), 16) : Number(ref.slice(1)));
-    });
-  return new Set([...text.replace(/\s/g, ""), ...ALWAYS]);
+    // Use Bun's HTML entity decoder on the references alone, leaving punctuation literal.
+    .replace(/&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]+);/gi, (ref) => Bun.markdown.render(ref, {}));
+  return new Set([...ALWAYS, ...text.replace(/[\t\n\f\r]/g, "")]);
 }
 
 /**
@@ -59,14 +55,14 @@ if (import.meta.main) {
     ...pageChars(readFileSync(resolve(dist, "index.html"), "utf8")),
     ...pageChars(readFileSync(resolve(dist, "404.html"), "utf8")),
   ]);
-  const chars = [...used].sort().join("");
+  const chars = [...used].join("");
   for (const face of FACES) {
     const out = resolve(import.meta.dir, "..", ".fonts", `${face.env}.woff2`);
     mkdirSync(dirname(out), { recursive: true });
     // fonttools pinned to the version Darkroom's site build uses.
     const run = Bun.spawnSync([
       "uvx", "--from", "fonttools==4.69.1", "--with", "brotli", "pyftsubset", resolve(sourceDir, face.source),
-      `--text=${chars}`, "--flavor=woff2", "--layout-features=kern,liga", `--output-file=${out}`,
+      `--text=${chars}`, "--no-ignore-missing-unicodes", "--flavor=woff2", "--layout-features=kern,liga", `--output-file=${out}`,
     ]);
     if (run.exitCode !== 0) throw new Error(`pyftsubset failed for ${face.source}: ${run.stderr.toString()}`);
     console.log(`${face.env}=${readFileSync(out).toString("base64")}`);
