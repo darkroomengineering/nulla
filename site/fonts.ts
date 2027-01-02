@@ -14,14 +14,14 @@ const CHARS_ENV = "NULLA_FONT_CHARS";
 
 function characters(text: string): string {
   // Decode only character references so punctuation stays literal.
-  const decoded = text
-    .replace(/&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]+);/gi, (ref) => Bun.markdown.render(ref, {}));
-  return [...new Set(decoded.replace(/[\t\n\f\r]/g, " "))].sort().join("");
+  const decoded = text.replace(/&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]+);/gi, (ref) => Bun.markdown.render(ref, {}));
+  // System-font spaces preserve the line breaks. Keep nonbreaking and other visible spaces in Replica.
+  return [...new Set(decoded.replace(/[ \t\n\f\r]/g, ""))].sort().join("");
 }
 
 export function pageChars(...pages: string[]) {
   // The transfer label can use any digit. Match the --mono selectors in styles.css.
-  const text = { sans: " ", mono: " 0123456789." };
+  const text = { sans: "", mono: "0123456789." };
   for (const html of pages) {
     let face: keyof typeof text | undefined = "sans";
     const reader = new HTMLRewriter().onDocument({
