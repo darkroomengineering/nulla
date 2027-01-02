@@ -5,23 +5,49 @@ import { gzipSync } from "node:zlib";
 
 const DIST = resolve(import.meta.dir, "dist");
 const README_PATH = resolve(import.meta.dir, "..", "README.md");
+const home = (process.env.NULLA_SITE_ORIGIN || "https://nulla.run").replace(/\/+$/, "") + "/";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
-function countTag(markup: string, tag: string): number {
-  return (markup.match(new RegExp(`<${tag}\\b`, "gi")) ?? []).length;
+function checkCss(file: string, css: string) {
+  const message = `${file} must inline CSS resources`;
+  assert(!/@import\b|url\((?!\s*["']?data:)/i.test(css), message);
+
+  // image-set() accepts bare strings as URLs. Strings inside type() are MIME types.
+  const functions: string[] = [];
+  for (const [token] of css.matchAll(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[\w-]*\(|\)/g)) {
+    if (token.endsWith("(")) functions.push(token.toLowerCase());
+    else if (token === ")") functions.pop();
+    else if (/^["']/.test(token) && /^(?:-webkit-)?image-set\($/.test(functions.at(-1) ?? "")) {
+      assert(/^["']data:/i.test(token), message);
+    }
+  }
 }
 
 // 1. Both pages are self-contained. Only the homepage runs JavaScript.
 function checkPage(file: "index.html" | "404.html") {
   const markup = readFileSync(resolve(DIST, file), "utf8");
   const icons = new Set<string>();
+  const counts = new Map<string, number>();
+  let canonicals = 0;
+  let axioms = 0;
+  let items = 0;
   let scripts = 0;
   let inlineJs = "";
   let css = "";
   new HTMLRewriter()
+    .on("*", {
+      element(el) {
+        counts.set(el.tagName, (counts.get(el.tagName) ?? 0) + 1);
+        for (const [name] of el.attributes) {
+          assert(!/^on[a-z]/i.test(name), `${file} has an inline event handler: ${name}`);
+        }
+      },
+    })
+    .on("ol.axioms", { element() { axioms++; } })
+    .on("ol.axioms li", { element() { items++; } })
     .on("[src], [srcset], [poster], object[data], image, use", {
       element(el) {
         throw new Error(`${file} must not load resources via <${el.tagName}>`);
@@ -30,8 +56,13 @@ function checkPage(file: "index.html" | "404.html") {
     .on("link", {
       element(el) {
         const rel = el.getAttribute("rel")?.toLowerCase();
-        if (file === "index.html" && (rel === "canonical" || rel === "alternate")) return;
         const href = el.getAttribute("href") ?? "";
+        if (file === "index.html" && rel === "canonical") {
+          assert(href === home, `index.html canonical URL must be ${home}`);
+          canonicals++;
+          return;
+        }
+        if (file === "index.html" && rel === "alternate") return;
         const icon = /^data:image\/(png;base64|svg\+xml),./i.exec(href);
         assert(rel === "icon" && icon, `${file} has an unexpected or external link: ${rel}`);
         icons.add(icon[1].toLowerCase());
@@ -57,10 +88,19 @@ function checkPage(file: "index.html" | "404.html") {
       },
     })
     .transform(markup);
-  assert(!/@import\b|url\((?!\s*["']?data:)/i.test(css), `${file} must inline CSS resources`);
+  checkCss(file, css);
   assert(icons.has("png;base64") && icons.has("svg+xml"), `${file} must inline both PNG and SVG favicons`);
   if (file === "index.html") {
     assert(scripts === 1 && inlineJs.trim(), "index.html must contain exactly one nonempty inline script");
+    assert(canonicals === 1, "index.html must contain exactly one canonical URL");
+    for (const [tag, expected] of Object.entries({ h1: 1, h2: 2, main: 1, footer: 1 })) {
+      const count = counts.get(tag) ?? 0;
+      assert(count === expected, `index.html must have exactly ${expected} <${tag}> (found ${count})`);
+    }
+    assert(axioms === 1, 'index.html must contain exactly one <ol class="axioms">');
+    assert(items === 7, `<ol class="axioms"> must contain exactly 7 <li> items (found ${items})`);
+  } else {
+    assert(!counts.has("script"), "404.html must contain zero script tags (no JS, no JSON-LD)");
   }
   return { markup, inlineJs };
 }
@@ -73,7 +113,6 @@ const inlineJsBytes = Buffer.byteLength(inlineJs);
 assert(inlineJsBytes <= 768, `index.html inline JS (${inlineJsBytes} B) exceeds 768 B budget`);
 assert(!html.includes("no frameworks or JavaScript"), "index.html must not claim zero JavaScript when shipping inline JS");
 assert(gzipBytes <= 16384, `index.html gzip (${gzipBytes} B) exceeds 16,384 B ceiling`);
-assert(html.includes('rel="canonical"'), "index.html missing canonical URL");
 assert(
   html.includes('<link rel="alternate" type="text/markdown" href="/index.md">'),
   "index.html missing Markdown alternate link",
@@ -93,23 +132,12 @@ const ldJson = JSON.parse(ldMatch?.[1] ?? "") as { "@graph"?: { "@type"?: string
 const ldTypes = new Set((ldJson["@graph"] ?? []).map((node) => node["@type"]));
 assert(ldTypes.has("Organization") && ldTypes.has("WebSite"), "JSON-LD must include Organization and WebSite");
 
-// 2. Semantic document structure
-for (const [tag, expected] of Object.entries({ h1: 1, h2: 2, main: 1, footer: 1 })) {
-  const count = countTag(html, tag);
-  assert(count === expected, `index.html must have exactly ${expected} <${tag}> (found ${count})`);
-}
-const axiomsMatch = /<ol\b[^>]*class="axioms"[^>]*>([\s\S]*?)<\/ol>/i.exec(html);
-assert(Boolean(axiomsMatch?.[1]), 'index.html missing <ol class="axioms">');
-const axiomCount = countTag(axiomsMatch?.[1] ?? "", "li");
-assert(axiomCount === 7, `<ol class="axioms"> must contain exactly 7 <li> items (found ${axiomCount})`);
-
-// 3. Real 404 (noindex, no canonical, no JSON-LD, no social metadata, strict 1 request)
+// 2. Real 404 (noindex, no canonical, no JSON-LD, no social metadata, strict 1 request)
 const { markup: notFound } = checkPage("404.html");
-assert(!/<script\b/i.test(notFound), "404.html must contain zero script tags (no JS, no JSON-LD)");
 assert(notFound.includes('content="noindex, nofollow"'), "404.html missing noindex, nofollow");
 assert(!/property="og:|name="twitter:/i.test(notFound), "404.html must omit homepage social metadata");
 
-// 4. Discovery files & icon/OG binary geometry. The list is exact: every output is linked from a
+// 3. Discovery files & icon/OG binary geometry. The list is exact: every output is linked from a
 // page or fetched by a client convention (/favicon.ico, /apple-touch-icon.png, the IndexNow key).
 const builtFiles = readdirSync(DIST).sort();
 const indexNowKeys = builtFiles.filter((file) => /^[0-9a-f]{32}\.txt$/.test(file));
@@ -142,7 +170,6 @@ const readmeMd = readFileSync(README_PATH, "utf8");
 for (const file of ["index.md", "llms.txt", "llms-full.txt"]) {
   assert(readFileSync(resolve(DIST, file), "utf8") === readmeMd, `${file} must match README.md verbatim`);
 }
-const home = (process.env.NULLA_SITE_ORIGIN || "https://nulla.run").replace(/\/+$/, "") + "/";
 const sitemap = readFileSync(resolve(DIST, "sitemap.xml"), "utf8");
 const entry = /<urlset\b[^>]*>\s*<url><loc>([^<]+)<\/loc>(?:<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>)?<\/url>\s*<\/urlset>\s*$/.exec(sitemap);
 assert(entry?.[1] === home, "sitemap.xml must list the home page with an optional date-only lastmod");
@@ -181,7 +208,7 @@ for (const [i, size] of [16, 32].entries()) {
   assertPngDimensions(`favicon.ico ${size}px frame`, size, size, icoBytes.subarray(start, start + length));
 }
 
-// 5. Keep operational details out of every published file.
+// 4. Keep operational details out of every published file.
 const forbidden = [
   "profiles/",
   "evidence/",
