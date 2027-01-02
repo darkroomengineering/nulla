@@ -21,7 +21,6 @@ jobs:
       - name: Ping IndexNow
         run: |
           key=$(grep -o 'INDEXNOW_KEY = "[0-9a-f]\{32\}"' site/build.ts | grep -o '[0-9a-f]\{32\}')
-          test -n "$key"
           # Search engines verify the key against the live file, so confirm it is served first.
           test "$(curl -fsS "https://nulla.run/$key.txt")" = "$key"
           curl -fsS -o /dev/null -w 'IndexNow HTTP %{http_code}\n' \

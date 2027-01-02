@@ -20,7 +20,6 @@
 }
 
 html {
-  font-size: 100%;
   background: var(--ground);
   color: var(--paper);
   font-family: var(--sans);
@@ -134,7 +133,6 @@ footer a,
   justify-items: center;
   align-content: center;
   gap: clamp(2.5rem, 4vw, 3.5rem);
-  min-inline-size: 0;
   padding-block: 2rem;
   text-align: center;
 }
