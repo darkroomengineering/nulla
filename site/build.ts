@@ -388,7 +388,7 @@ async function main() {
   const iconPngHref = `data:image/png;base64,${Buffer.from(icon32Png).toString("base64")}`;
   const iconSvgHref = `data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}`;
 
-  // Text does not depend on the CSS, so a first render gives the characters the fonts must cover.
+  // Render both pages to collect the glyphs needed by the shared Replica subset.
   const usedChars = pageChars(
     buildHomeHtml(minifiedCss, iconPngHref, iconSvgHref, "0.0 KB", inlineJs),
     build404Html(minifiedCss, iconPngHref, iconSvgHref),
