@@ -389,10 +389,10 @@ async function main() {
   const iconSvgHref = `data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}`;
 
   // Text does not depend on the CSS, so a first render gives the characters the fonts must cover.
-  const usedChars = new Set([
-    ...pageChars(buildHomeHtml(minifiedCss, iconPngHref, iconSvgHref, "0.0 KB", inlineJs)),
-    ...pageChars(build404Html(minifiedCss, iconPngHref, iconSvgHref)),
-  ]);
+  const usedChars = pageChars(
+    buildHomeHtml(minifiedCss, iconPngHref, iconSvgHref, "0.0 KB", inlineJs),
+    build404Html(minifiedCss, iconPngHref, iconSvgHref),
+  );
   const css = fontFaceCss(usedChars) + minifiedCss;
 
   let transferGzipLabel = "0.0 KB";
