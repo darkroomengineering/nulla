@@ -13,6 +13,7 @@
   },
   "scripts": {
     "build": "bun site/build.ts",
+    "fonts:publish": "bun site/fonts.ts --publish",
     "verify": "bun site/verify.ts",
     "validate": "bun site/build.ts && bun site/verify.ts"
   }

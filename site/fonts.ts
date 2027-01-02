@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // Darkroom's Replica faces are licensed, so the font files never enter this public repository.
 // Set NULLA_FONT_DIR in .env.local to rebuild changed faces on validation.
+// Only `bun run fonts:publish` sends the compiled subsets to Vercel Preview and Production.
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -120,13 +121,17 @@ export function fontFaceCss(used: Usage): string {
     return "";
   }
   if (fonts.some((font) => !font) || covered !== manifest(used, fonts)) {
-    throw new Error("Replica subsets do not match the page. Run bun site/fonts.ts <font source dir> and update the secrets.");
+    throw new Error("Replica subsets do not match the page. Run bun run fonts:publish with NULLA_FONT_DIR set locally.");
   }
   return rules(fonts);
 }
 
 if (import.meta.main) {
-  const dir = process.argv[2];
+  const publish = process.argv[2] === "--publish";
+  if (process.argv.length !== 3 || (!publish && process.argv[2].startsWith("-"))) {
+    throw new Error("Expected bun site/fonts.ts <font source dir> or bun run fonts:publish");
+  }
+  const dir = publish ? process.env.NULLA_FONT_DIR : resolve(process.argv[2]);
   if (!dir || process.env.VERCEL) throw new Error("Set NULLA_FONT_DIR locally or run bun site/fonts.ts <font source dir>");
 
   const check = Bun.spawnSync([process.execPath, "run", "validate"], {
@@ -144,5 +149,21 @@ if (import.meta.main) {
     { name: CHARS_ENV, value: manifest(used, fonts) },
   ];
 
-  for (const { name, value } of values) console.log(`${name}=${value}`);
+  if (publish) {
+    console.log(check.stdout.toString().trim());
+    for (const target of ["preview", "production"]) {
+      for (const { name, value } of values) {
+        const result = Bun.spawnSync([
+          "vercel", "env", "update", name, "--environment", target,
+          "--project", "nulla", "--scope", "darkroom-engineering", "--sensitive", "--yes",
+        ], { stdin: Buffer.from(value) });
+        if (result.exitCode !== 0) {
+          throw new Error(`Failed updating ${name} in ${target}. Check Vercel access and rerun fonts:publish before deploying.`);
+        }
+        console.log(`Updated ${name} in ${target}`);
+      }
+    }
+  } else {
+    for (const { name, value } of values) console.log(`${name}=${value}`);
+  }
 }
