@@ -6,9 +6,8 @@
   --ash: #ada99f;
   --ember: #e4a37a;
 
-  /* Replica ships only when the build has the font secrets (site/fonts.ts). */
   --sans: "Replica", "Helvetica Neue", Arial, system-ui, sans-serif;
-  --mono: "Replica Mono", ui-monospace, Menlo, monospace;
+  --mono: ui-monospace, Menlo, monospace;
 
   --gutter: clamp(1.5rem, 4.444vw, 4rem);
   --measure: 35rem;
