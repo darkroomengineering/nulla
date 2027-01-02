@@ -1,6 +1,5 @@
 .DS_Store
 .claude/
-.vercel/
 .worktrees/
 docs/audits/
 node_modules/

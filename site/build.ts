@@ -102,7 +102,6 @@ function buildIconPng(size: number, rounded: boolean): Uint8Array {
 
   for (let y = 0; y < size; y++) {
     const row = y * stride;
-    raw[row] = 0;
     for (let x = 0; x < size; x++) {
       let tileHits = 0;
       let markHits = 0;
@@ -138,7 +137,6 @@ function buildFaviconIco(frames: readonly { size: number; png: Uint8Array }[]): 
   const totalSize = headerSize + frames.reduce((acc, f) => acc + f.png.byteLength, 0);
   const out = new Uint8Array(totalSize);
   const view = new DataView(out.buffer);
-  view.setUint16(0, 0, true);
   view.setUint16(2, 1, true);
   view.setUint16(4, frames.length, true);
 
@@ -148,8 +146,6 @@ function buildFaviconIco(frames: readonly { size: number; png: Uint8Array }[]): 
     const dir = 6 + i * 16;
     out[dir] = frame.size >= 256 ? 0 : frame.size;
     out[dir + 1] = frame.size >= 256 ? 0 : frame.size;
-    out[dir + 2] = 0;
-    out[dir + 3] = 0;
     view.setUint16(dir + 4, 1, true);
     view.setUint16(dir + 6, 32, true);
     view.setUint32(dir + 8, frame.png.byteLength, true);
@@ -181,7 +177,6 @@ function buildOgPng(): Uint8Array {
   const raw = new Uint8Array(h * stride);
 
   const bgRow = new Uint8Array(stride);
-  bgRow[0] = 0;
   for (let x = 0; x < w; x++) {
     const off = 1 + x * 4;
     bgRow[off] = 18;
@@ -379,14 +374,12 @@ async function main() {
     entrypoints: [resolve(SRC_DIR, "styles.css")],
     minify: true,
   });
-  if (!cssBuild.success) throw new Error("CSS minification failed");
   const minifiedCss = (await cssBuild.outputs[0].text()).trim();
 
   const jsBuild = await Bun.build({
     entrypoints: [resolve(SRC_DIR, "main.js")],
     minify: true,
   });
-  if (!jsBuild.success) throw new Error("JS minification failed");
   const inlineJs = (await jsBuild.outputs[0].text()).trim();
 
   const icon16Png = buildIconPng(16, true);
@@ -396,10 +389,10 @@ async function main() {
   const iconSvgHref = `data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}`;
 
   // Text does not depend on the CSS, so a first render gives the characters the fonts must cover.
-  const usedChars = new Set([
-    ...pageChars(buildHomeHtml(minifiedCss, iconPngHref, iconSvgHref, "0.0 KB", inlineJs)),
-    ...pageChars(build404Html(minifiedCss, iconPngHref, iconSvgHref)),
-  ]);
+  const usedChars = pageChars(
+    buildHomeHtml(minifiedCss, iconPngHref, iconSvgHref, "0.0 KB", inlineJs),
+    build404Html(minifiedCss, iconPngHref, iconSvgHref),
+  );
   const css = fontFaceCss(usedChars) + minifiedCss;
 
   let transferGzipLabel = "0.0 KB";
