@@ -1,7 +1,8 @@
 // Inlined and minified into index.html by build.ts; verify.ts enforces the 768 B budget.
 {
   const reduced = matchMedia("(prefers-reduced-motion:reduce)");
-  const icon = document.querySelector("[type*=svg]");
+  const doc = document;
+  const icon = doc.querySelector("[type*=svg]");
   const base = icon.href;
   const on = addEventListener;
   const raf = requestAnimationFrame;
@@ -13,10 +14,10 @@
   let last;
   let frame;
 
-  // The favicon halves separate by up to 6 of 32 units as the page scrolls.
-  // A page that fits the window divides 0 by 0; the NaN falls back to the brand pose.
+  // Safari's rubber-band scroll can carry scrollY past either end of the page.
+  const clamp = (y) => math.max(0, math.min(max, y));
   const paint = () => {
-    const d = reduced.matches ? 0 : math.round((6 * scrollY) / max) || 0;
+    const d = reduced.matches || max <= 0 ? 0 : math.round((6 * clamp(scrollY)) / max);
     if (d !== shown) {
       shown = d;
       icon.href = base.replace("M15%203", `M15%20${3 - d}`).replace("M17%207", `M17%20${7 + d}`);
@@ -39,7 +40,7 @@
   };
 
   const measure = () => {
-    max = document.documentElement.scrollHeight - innerHeight;
+    max = doc.documentElement.scrollHeight - innerHeight;
     paint();
   };
   on("resize", measure);
@@ -56,10 +57,10 @@
         frame = raf(tick);
       }
       // deltaMode is never read, so Firefox reports pixel deltas like every other engine.
-      target = math.min(max, math.max(0, target + e.deltaY));
+      target = clamp(target + e.deltaY);
     },
     { passive: false },
   );
   measure();
-  document.fonts.ready.then(measure);
+  doc.fonts.ready.then(measure);
 }
